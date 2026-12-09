@@ -1,5 +1,5 @@
 // 批量编辑（画面 / 音频 / 立绘）——独立模块，不改动现有编辑逻辑。
-import { S, UI, curStep, operatorName, nextFreeSlot, uid, ensurePortraitData } from "./state.js";
+import { S, UI, curStep, operatorName, nextFreeSlot, uid, ensurePortraitData, findItem } from "./state.js";
 import { thumbUrl } from "./api.js";
 import { getAudioInfo } from "./audio.js";
 import { showModal, closeModal, escapeHtml } from "./modal.js";
@@ -62,6 +62,39 @@ function catalogOf(cat) {
 }
 function speakerNameOf(step) {
   return ((step && step.dialog && step.dialog.name) || "").trim();
+}
+
+function itemById(id) {
+  return findItem(id) || (S.customItems || []).find((i) => i.id === id) || null;
+}
+
+function charNameOfPortrait(p) {
+  if (!p) return "";
+  const item = itemById(p.assetId);
+  if (!item) return "";
+  return (operatorName(item.char_id) || item.operator || "").trim();
+}
+
+function charPortraitsOf(st, name) {
+  return ((st && st.portraits) || []).filter((p) => charNameOfPortrait(p) === name);
+}
+
+// 该步“主舞台上”是否有这个角色（不再只按说话者匹配）
+function stepHasChar(st, name) {
+  if (!st || !name) return false;
+  if (charPortraitsOf(st, name).length) return true;
+  // 兜底：立绘角色名解析不出来时，若该步说话者就在场上且名字匹配
+  if (st.dialog && st.dialog.name === name && st.dialog.speaker) {
+    return ((st.portraits || []).some((p) => p.key === st.dialog.speaker));
+  }
+  return false;
+}
+
+function speakerIsChar(st, name) {
+  if (!st || !st.dialog) return false;
+  const sp = (st.portraits || []).find((p) => p.key === st.dialog.speaker);
+  if (sp) return charNameOfPortrait(sp) === name || st.dialog.name === name;
+  return (st.dialog.name || "").trim() === name;
 }
 function faceKey(name) {
   const s = String(name || "");
@@ -137,12 +170,12 @@ function applyAudio(from, to) {
   return n;
 }
 
-// 找出某个说话者出现过的连续区段
+// 找出某个角色在主舞台上出现过的连续区段
 function findSegments(name) {
   const steps = S.project.steps;
   const hits = [];
   for (let i = 0; i < steps.length; i++) {
-    if (speakerNameOf(steps[i]) === name) hits.push(i);
+    if (stepHasChar(steps[i], name)) hits.push(i);
   }
   const segs = [];
   for (const i of hits) {
@@ -213,54 +246,38 @@ async function replacePortraitsAt(indices) {
   for (const i of indices) {
     const st = steps[i];
     if (!st) continue;
-    let p = speakerPortrait(st, name);
-    if (!p) {
-      if (!state.portrait.addIfMissing) continue;
-      p = {
-        key: uid("pt"),
-        assetId: asset.id,
-        groupIndex: gi,
-        faceIndex: 0,
-        slot: nextFreeSlot(st),
-        x: 0,
-        y: 0,
-        scale: 1,
-        flip: false,
-        layer: (st.portraits || []).length,
-      };
-      if (!st.portraits) st.portraits = [];
-      st.portraits.push(p);
-      if (st.dialog && !st.dialog.speaker) st.dialog.speaker = p.key;
+    const targets = charPortraitsOf(st, name);
+    // 只在“该角色在主舞台在场”的步里操作；不在场的步一律跳过
+    if (!targets.length) continue;
+    for (const p of targets) {
+      // 按原立绘的表情后缀匹配新立绘组：3$1 -> 3
+      let oldKey = "";
+      try {
+        const oldData = await ensurePortraitData(p.assetId);
+        if (oldData && oldData.groups) {
+          const og = oldData.groups[p.groupIndex || 0] || oldData.groups[0];
+          const oldFace = og && p.faceIndex > 0 ? og.faces[p.faceIndex - 1] : null;
+          if (oldFace) oldKey = faceKey(oldFace.name);
+        }
+      } catch (e) { /* ignore */ }
+      let newFaceIndex = 0;
+      let matched = null;
+      if (oldKey) {
+        const idx = newFaces.findIndex((f) => faceKey(f.name) === oldKey);
+        if (idx >= 0) {
+          newFaceIndex = idx + 1;
+          matched = newFaces[idx];
+        }
+      }
+      if (oldKey && !matched) {
+        result.missing.push({ step: i + 1, expr: oldKey });
+      }
+      p.assetId = asset.id;
+      p.groupIndex = gi;
+      p.faceIndex = newFaceIndex;
+      if (st.dialog && st.dialog.speaker === p.key) st.dialog.speakerAssetId = asset.id;
       result.count++;
-      continue;
     }
-    // 按原立绘的表情后缀匹配新立绘组：3$1 -> 3
-    let oldKey = "";
-    try {
-      const oldData = await ensurePortraitData(p.assetId);
-      if (oldData && oldData.groups) {
-        const og = oldData.groups[p.groupIndex || 0] || oldData.groups[0];
-        const oldFace = og && p.faceIndex > 0 ? og.faces[p.faceIndex - 1] : null;
-        if (oldFace) oldKey = faceKey(oldFace.name);
-      }
-    } catch (e) { /* ignore */ }
-    let newFaceIndex = 0;
-    let matched = null;
-    if (oldKey) {
-      const idx = newFaces.findIndex((f) => faceKey(f.name) === oldKey);
-      if (idx >= 0) {
-        newFaceIndex = idx + 1;
-        matched = newFaces[idx];
-      }
-    }
-    if (oldKey && !matched) {
-      result.missing.push({ step: i + 1, expr: oldKey });
-    }
-    p.assetId = asset.id;
-    p.groupIndex = gi;
-    p.faceIndex = newFaceIndex;
-    if (st.dialog && st.dialog.speaker === p.key) st.dialog.speakerAssetId = asset.id;
-    result.count++;
   }
   return result;
 }
@@ -272,11 +289,9 @@ function deletePortraitsAt(indices) {
   for (const i of indices) {
     const st = steps[i];
     if (!st) continue;
-    const before = (st.portraits || []).length;
-    if (!before) continue;
-    const victim = speakerPortrait(st, name);
-    if (!victim) continue;
-    st.portraits = st.portraits.filter((p) => p !== victim);
+    const targets = charPortraitsOf(st, name);
+    if (!targets.length) continue;
+    st.portraits = st.portraits.filter((p) => !targets.includes(p));
     n++;
     if (st.dialog && st.dialog.speaker && !st.portraits.some((p) => p.key === st.dialog.speaker)) {
       st.dialog.speaker = st.portraits.length ? st.portraits[0].key : null;
@@ -294,7 +309,7 @@ function renameSpeakerAt(indices) {
   let n = 0;
   for (const i of indices) {
     const st = steps[i];
-    if (!st || speakerNameOf(st) !== name) continue;
+    if (!st || !speakerIsChar(st, name)) continue;
     st.dialog.name = next;
     n++;
   }
@@ -449,7 +464,7 @@ export function openBatchModal(applied) {
     <div class="batch-panel hidden" data-panel="portrait">
       <div class="batch-row">
         <label>说话者名称</label>
-        <input id="batch-sp-name" list="batch-sp-names" placeholder="输入说话者名（如：博士 / 阿米娅）">
+        <input id="batch-sp-name" list="batch-sp-names" placeholder="输入角色名（按主舞台立绘匹配，如：凯尔希）">
         <datalist id="batch-sp-names"></datalist>
         <button class="small" id="batch-sp-find">查找出现位置</button>
       </div>
@@ -464,7 +479,6 @@ export function openBatchModal(applied) {
       <div class="batch-row">
         <label>替换立绘为</label>
         <span id="batch-pt-picked" class="hint">未选择</span>
-        <label class="batch-inline"><input type="checkbox" id="batch-pt-add" checked> 该步没有立绘时添加</label>
       </div>
       <div id="batch-pt-picker">${pickerHtml("pt")}</div>
       <div class="batch-row">
@@ -482,7 +496,7 @@ export function openBatchModal(applied) {
         <input id="batch-sp-newname" placeholder="把该说话者的名字改成">
         <button class="small" id="batch-sp-rename">批量改名</button>
       </div>
-      <div class="hint">提示：区段根据“说话者名称”精确匹配；点区段可把范围设为该段。</div>
+      <div class="hint">提示：按角色在主舞台上的立绘匹配；只对含该角色的步生效，区间中它不在场的步不会被修改。</div>
     </div>
   `;
 
@@ -600,7 +614,15 @@ export function openBatchModal(applied) {
   const segBox = mask.querySelector("#batch-sp-segments");
   const ptFrom = mask.querySelector("#batch-pt-from");
   const ptTo = mask.querySelector("#batch-pt-to");
-  const names = Array.from(new Set((S.project.steps || []).map(speakerNameOf).filter(Boolean)));
+  const nameSet = new Set();
+  for (const st of S.project.steps || []) {
+    for (const p of st.portraits || []) {
+      const nm = charNameOfPortrait(p);
+      if (nm) nameSet.add(nm);
+    }
+    if (speakerNameOf(st)) nameSet.add(speakerNameOf(st));
+  }
+  const names = Array.from(nameSet);
   namesList.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
 
   const updateSegSummary = () => {
@@ -626,7 +648,7 @@ export function openBatchModal(applied) {
     state.portrait.selected = [];
     if (!name) { segBox.innerHTML = "尚未查找"; segBox.classList.add("hint"); return; }
     if (!state.portrait.segments.length) {
-      segBox.innerHTML = `没有找到说话者为「${escapeHtml(name)}」的步骤`;
+      segBox.innerHTML = `没有找到「${escapeHtml(name)}」在主舞台上出现的步骤`;
       return;
     }
     segBox.classList.remove("hint");
@@ -699,7 +721,6 @@ export function openBatchModal(applied) {
     }
   });
   groupSel.onchange = () => { state.portrait.groupIndex = Number(groupSel.value) || 0; };
-  mask.querySelector("#batch-pt-add").onchange = (e) => { state.portrait.addIfMissing = e.target.checked; };
 
   mask.querySelector("#batch-pt-delete").onclick = () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }

@@ -987,7 +987,15 @@ function speakerRow(step) {
   you.className = "small";
   you.textContent = "第一人称…";
   you.title = "只设置人名，不要求主舞台有立绘；名字可自定义";
-  you.onclick = () => openFirstNameModal(step);
+  you.onclick = () => {
+    const name = (S.project.firstPersonName || "你").trim() || "你";
+    step.dialog.firstPerson = true;
+    step.dialog.name = name;
+    step.dialog.speaker = null;
+    step.dialog.speakerAssetId = null;
+    UI.refresh();
+    UI.status(`第 ${S.stepIndex + 1} 步已设为第一人称：${name}`);
+  };
   const narrator = document.createElement("button");
   narrator.className = "small";
   narrator.textContent = "旁白";
@@ -1137,6 +1145,12 @@ function portraitEditor(step, p, idx) {
     }
     UI.refresh();
   };
+  const change = document.createElement("button");
+  change.className = "small";
+  change.textContent = "更换";
+  change.title = "换成另一个立绘：保留站位 / 姿态 / 表情 / 缩放 / 镜像 / 动画";
+  change.onclick = () => openPortraitReplaceModal(step, p);
+  head.appendChild(change);
   head.appendChild(del);
   wrap.appendChild(head);
 
@@ -1213,9 +1227,32 @@ function portraitEditor(step, p, idx) {
   }
   slotSel.onchange = () => {
     p.slot = slotSel.value;
+    if (p.slot === "custom" && !p.x) p.x = 960;
     UI.refresh();
   };
   slotRow.appendChild(slotSel);
+  wrap.appendChild(slotRow);
+
+  if ((p.slot || "center") === "custom") {
+    const xRow = document.createElement("div");
+    xRow.className = "row";
+    xRow.innerHTML = `<label>自定义 X</label>`;
+    const xInp = document.createElement("input");
+    xInp.type = "number";
+    xInp.min = "0"; xInp.max = "1920"; xInp.step = "1";
+    xInp.value = String(Math.round(p.x != null ? p.x : 960));
+    xInp.style.width = "80px";
+    xInp.oninput = () => {
+      p.x = Math.max(0, Math.min(1920, Number(xInp.value) || 0));
+      UI.stage();
+    };
+    xRow.appendChild(xInp);
+    const xHint = document.createElement("span");
+    xHint.className = "hint";
+    xHint.textContent = "舞台横向坐标 0–1920（960 为正中央）";
+    xRow.appendChild(xHint);
+    wrap.appendChild(xRow);
+  }
   const flip = document.createElement("label");
   flip.style.cssText = "font-size:12px;color:#9aa3b5;display:flex;gap:4px;align-items:center";
   flip.innerHTML = `<input type="checkbox" ${p.flip ? "checked" : ""} style="width:auto"> 镜像`;
@@ -1251,6 +1288,77 @@ function portraitEditor(step, p, idx) {
   }
 
   return wrap;
+}
+
+function itemById(id) {
+  return findItem(id) || (S.customItems || []).find((i) => i.id === id) || null;
+}
+
+function faceKeyOf(name) {
+  const str = String(name || "");
+  const i = str.indexOf("$");
+  return i >= 0 ? str.slice(0, i) : str;
+}
+
+function openPortraitReplaceModal(step, p) {
+  const all = (S.catalog || []).filter((i) => i.cat === "portrait")
+    .concat((S.customItems || []).filter((i) => i.cat === "portrait"));
+  const body = `
+    <div class="hint">选择要换成的立绘。当前立绘的站位、姿态、表情、缩放、镜像、动画都会保留，并平移到新立绘上。</div>
+    <div class="row"><input id="pr-search" placeholder="搜索角色 / 立绘名" style="flex:1"></div>
+    <div id="pr-list" class="batch-list"></div>`;
+  const mask = showModal("更换立绘", body, [{ label: "取消", onclick: closeModal }]);
+  const list = mask.querySelector("#pr-list");
+  const search = mask.querySelector("#pr-search");
+  const draw = () => {
+    const q = (search.value || "").trim().toLowerCase();
+    const items = all.filter((i) => !q || `${i.display || ""} ${i.logical || ""} ${i.operator || ""}`.toLowerCase().includes(q)).slice(0, 120);
+    list.innerHTML = items.map((i) => `<button class="batch-item" data-id="${i.id}"><img loading="lazy" src="${thumbUrl(i.id)}" alt=""><span>${escapeHtml(i.display || i.logical)}</span></button>`).join("")
+      || `<div class="empty">没有匹配的立绘</div>`;
+    list.querySelectorAll(".batch-item").forEach((btn) => {
+      btn.onclick = async () => {
+        const id = btn.dataset.id;
+        closeModal();
+        await replacePortraitAsset(step, p, id);
+      };
+    });
+  };
+  search.oninput = draw;
+  draw();
+}
+
+async function replacePortraitAsset(step, p, newId) {
+  if (!step || !p || !newId) return;
+  const oldItem = itemById(p.assetId);
+  const newItem = itemById(newId);
+  let oldData = portraitDataSync(p.assetId);
+  if (!oldData) oldData = await ensurePortraitData(p.assetId).catch(() => null);
+  const newData = await ensurePortraitData(newId).catch(() => null);
+  let gi = p.groupIndex || 0;
+  if (newData && Array.isArray(newData.groups) && gi >= newData.groups.length) gi = 0;
+  let fi = 0;
+  if (oldData && newData && Array.isArray(oldData.groups) && Array.isArray(newData.groups)) {
+    const og = oldData.groups[p.groupIndex || 0] || oldData.groups[0];
+    const of = og && p.faceIndex > 0 ? og.faces[p.faceIndex - 1] : null;
+    const ng = newData.groups[gi] || newData.groups[0];
+    if (of && ng) {
+      const key = faceKeyOf(of.name);
+      const idx = (ng.faces || []).findIndex((f) => faceKeyOf(f.name) === key);
+      fi = idx >= 0 ? idx + 1 : 0;
+    }
+  }
+  p.assetId = newId;
+  p.groupIndex = gi;
+  p.faceIndex = fi;
+  if (step.dialog && step.dialog.speaker === p.key) {
+    step.dialog.speakerAssetId = newId;
+    const oldName = oldItem ? (operatorName(oldItem.char_id) || oldItem.operator || "") : "";
+    const newName = newItem ? (operatorName(newItem.char_id) || newItem.operator || "") : "";
+    if (newName && (!step.dialog.name || step.dialog.name === oldName)) step.dialog.name = newName;
+  }
+  UI.refresh();
+  const label = newItem ? (newItem.operator || newItem.display) : newId;
+  UI.status(`已更换立绘：${label}（保留站位/姿态/表情/动画）`);
 }
 
 function animRow(label, anim, targetKey, save) {

@@ -64,7 +64,14 @@ function renderSlice(body, steps, start, end, totalAll = steps.length) {
     card.innerHTML = `<div class="idx">第 ${i + 1} 步</div>
       <div class="txt">${escapeHtml(preview)}</div>
       <div class="meta">${metaParts.join(" · ") || "—"}</div>`;
+    const handle = document.createElement("div");
+    handle.className = "drag-handle";
+    handle.title = "按住拖动，可把这步插到其它步之间";
+    handle.addEventListener("pointerdown", (e) => startDrag(e, body, steps, i));
+    handle.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });
+    card.appendChild(handle);
     card.onclick = () => {
+      if (body._suppressClick && Date.now() < body._suppressClick) return;
       S.stepIndex = i;
       S.playing = false;
       UI.refresh();
@@ -84,4 +91,110 @@ function renderSlice(body, steps, start, end, totalAll = steps.length) {
 
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+
+/* ---------------- 时间轴拖拽排序 ---------------- */
+
+let dragState = null;
+
+function startDrag(e, body, steps, index) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (dragState) return;
+  const indicator = document.createElement("div");
+  indicator.className = "tl-insert-line";
+  document.body.appendChild(indicator);
+  const st = {
+    body, steps, from: index, to: index,
+    x: e.clientX, y: e.clientY,
+    indicator, raf: 0,
+  };
+  dragState = st;
+  body.classList.add("tl-dragging");
+  const onMove = (ev) => {
+    st.x = ev.clientX;
+    st.y = ev.clientY;
+    updateTarget(st);
+    ensureAutoScroll(st);
+  };
+  const onUp = () => finishDrag();
+  const onCancel = () => cancelDrag();
+  const onKey = (ev) => { if (ev.key === "Escape") cancelDrag(); };
+  st.cleanup = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey);
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = 0;
+    if (st.indicator) st.indicator.remove();
+    st.body.classList.remove("tl-dragging");
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKey);
+  updateTarget(st);
+}
+
+function updateTarget(st) {
+  const rect = st.body.getBoundingClientRect();
+  const contentX = st.x - rect.left - 10 + st.body.scrollLeft;
+  let to = Math.round(contentX / CARD_W);
+  to = Math.max(0, Math.min(st.steps.length, to));
+  st.to = to;
+  const ind = st.indicator;
+  let x = rect.left + 10 + to * CARD_W - 4 - st.body.scrollLeft;
+  x = Math.max(rect.left + 2, Math.min(rect.right - 4, x));
+  ind.style.left = `${x}px`;
+  ind.style.top = `${rect.top + 4}px`;
+  ind.style.height = `${Math.max(20, rect.height - 8)}px`;
+}
+
+function ensureAutoScroll(st) {
+  if (st.raf) return;
+  const tick = () => {
+    st.raf = 0;
+    if (dragState !== st) return;
+    const rect = st.body.getBoundingClientRect();
+    const edge = 56;
+    let speed = 0;
+    if (st.x < rect.left + edge) speed = -Math.min(40, (rect.left + edge - st.x) * 0.7 + 4);
+    else if (st.x > rect.right - edge) speed = Math.min(40, (st.x - (rect.right - edge)) * 0.7 + 4);
+    if (speed) {
+      const before = st.body.scrollLeft;
+      st.body.scrollLeft = before + speed;
+      updateTarget(st);
+      if (st.body.scrollLeft !== before) st.raf = requestAnimationFrame(tick);
+    }
+  };
+  st.raf = requestAnimationFrame(tick);
+}
+
+function finishDrag() {
+  const st = dragState;
+  if (!st) return;
+  dragState = null;
+  st.cleanup();
+  st.body._suppressClick = Date.now() + 300;
+  const from = st.from;
+  const to = st.to;
+  if (to === from || to === from + 1) return;
+  const steps = st.steps;
+  const [moved] = steps.splice(from, 1);
+  const ins = to > from ? to - 1 : to;
+  steps.splice(ins, 0, moved);
+  S.stepIndex = ins;
+  S.playing = false;
+  UI.refresh();
+  UI.status(`已把第 ${from + 1} 步移动到第 ${ins + 1} 步`);
+}
+
+function cancelDrag() {
+  const st = dragState;
+  if (!st) return;
+  dragState = null;
+  st.cleanup();
+  st.body._suppressClick = Date.now() + 300;
 }
