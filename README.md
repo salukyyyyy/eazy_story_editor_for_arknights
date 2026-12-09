@@ -4,6 +4,9 @@
 
 本地运行的《明日方舟》PC 版**剧情演出编辑 / 还原 / 导出**工具。
 
+
+## 提供简单的还原游戏内剧情效果的制作功能，同时可以直接把https://github.com/TonyDG233/ST_Ark_StoryPlayer 插件所生成的位于SillyTavern-1.19.0\data\default-user\user\files的ark_stage(+编号).json文件直接导入本编辑器中进行编辑，轻轻松松把你的酒馆聊天记录变成游戏剧情二创！
+
 它只读取本机游戏目录，把剧情立绘、背景、CG、BGM、SE 解包到本机缓存，用 Canvas2D 按游戏原生布局（1280×720 基准、`portrait_layouts` 站位、对话框与地点报幕原生样式）还原演出；支持逐步搭建剧情、直接编辑对白与地点报幕、导入 [ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer) 的 AI 剧情标注，并导出 MP4。
 
 > **本项目不包含任何游戏素材或剧情原文。** 素材由你本机的《明日方舟》PC 客户端解包得到，工程与缓存都只保存在本机。
