@@ -412,19 +412,22 @@ export function drawLocationBanner(ctx, W, H, loc, elapsedMs) {
     ctx.shadowOffsetY = 1 * k;
     ctx.fillStyle = "#ffffff";
 
-    const blockH = subtitle
-      ? TITLE_LINE_H + 2 + 2 + SUBTITLE_LINE_H
-      : TITLE_LINE_H + 6;
+    // 设计基准是 1280×720，所有行高/行距都必须乘 k，否则在 1920×1080
+    // （k=1.5）及更高分辨率下标题与副标题会挤在一起。
+    const titleLineH = TITLE_LINE_H * k;
+    const subtitleLineH = SUBTITLE_LINE_H * k;
+    const lineGap = 4 * k;
+    const blockH = subtitle ? titleLineH + lineGap + subtitleLineH : titleLineH + 6 * k;
     const blockTop = cy - blockH / 2;
     ctx.font = titleFont;
     // CSS uses letter-spacing: 0.03em / 0.02em; supported by Chromium canvas.
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${(TITLE_SIZE * k * 0.03).toFixed(2)}px`;
-    ctx.fillText(title, textX, blockTop + TITLE_LINE_H * 0.82);
+    ctx.fillText(title, textX, blockTop + titleLineH * 0.82);
     if (subtitle) {
       ctx.font = subtitleFont;
       if ("letterSpacing" in ctx) ctx.letterSpacing = `${(SUBTITLE_SIZE * k * 0.02).toFixed(2)}px`;
       ctx.fillStyle = "rgba(255,255,255,0.92)";
-      ctx.fillText(subtitle, textX, blockTop + TITLE_LINE_H + 4 + SUBTITLE_LINE_H * 0.8);
+      ctx.fillText(subtitle, textX, blockTop + titleLineH + lineGap + subtitleLineH * 0.8);
     }
     ctx.restore();
   }
