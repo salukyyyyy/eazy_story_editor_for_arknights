@@ -81,6 +81,53 @@ export function renderInlineDialog() {
   clearEl.style.display = spans.length ? "" : "none";
   toolsVisible(true);
   positionTools();
+  diagInline(step, hiddenRuntime);
+}
+
+// 诊断：编辑层每次渲染时把真实状态回报给服务端（写入 cache/clientlog.txt），
+// 用于定位“画布文字与编辑层文字叠加 / 位置不一致”这类只在本机出现的问题。
+let _diagAttached = false;
+function diagInline(step, hiddenRuntime) {
+  if (!_diagAttached) {
+    _diagAttached = true;
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d")) {
+        e.preventDefault();
+        const root = document.getElementById("inline-dialog");
+        const hide = root.style.visibility !== "hidden";
+        root.style.visibility = hide ? "hidden" : "";
+        const t = document.getElementById("inline-text");
+        fetch("/api/clientlog", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "hotkey", overlayHidden: hide, rect: t.getBoundingClientRect().toJSON() }),
+        }).catch(() => {});
+      }
+    });
+  }
+  if (window.__diagTimer) return;
+  window.__diagTimer = setTimeout(() => {
+    window.__diagTimer = 0;
+    try {
+      const t = document.getElementById("inline-text");
+      const c = document.getElementById("stage");
+      const cs = getComputedStyle(t);
+      const cr = c.getBoundingClientRect();
+      const tr = t.getBoundingClientRect();
+      const js = performance.getEntriesByType("resource")
+        .map((r) => r.name).filter((n) => n.includes("/js/") || n.includes("/css/"));
+      fetch("/api/clientlog", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "render", step: S.stepIndex, hideDialog: hiddenRuntime,
+          cls: [...t.classList], color: cs.color, fill: cs.webkitTextFillColor, shadow: cs.textShadow,
+          fs: cs.fontSize, inlineColor: t.style.color,
+          rect: [Math.round(tr.left - cr.left), Math.round(tr.top - cr.top), Math.round(tr.width), Math.round(tr.height)],
+          stage: [Math.round(cr.width), Math.round(cr.height)], canvas: [c.width, c.height],
+          dpr: devicePixelRatio, resources: js,
+        }),
+      }).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }, 300);
 }
 
 function positionTools() {
