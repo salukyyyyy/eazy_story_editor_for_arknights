@@ -122,6 +122,9 @@ async function scheduleBgm(ctx, seg) {
     else master.gain.setValueAtTime(target, time);
     current = target;
   }
+  // 这一段 BGM 只在 [seg.start, seg.end) 内播放：所有 buffer 源都必须在
+  // seg.end 处 stop，否则最后一轮循环会越过切换点，和下一段 BGM 叠在一起。
+  const endAt = Math.min(total, Math.max(seg.start, seg.end));
   let t = Math.max(0, seg.start);
   if (intro && loop) {
     const ib = await decodeClip(ctx, seg.id, intro.name);
@@ -130,18 +133,20 @@ async function scheduleBgm(ctx, seg) {
       src.buffer = ib;
       src.connect(master);
       src.start(t);
+      try { src.stop(Math.max(t, endAt)); } catch (e) { /* ignore */ }
       t += ib.duration;
     }
   }
   const lb = await decodeClip(ctx, seg.id, loop.name);
   if (!lb) return;
   let guard = 0;
-  while (t < Math.min(seg.end, total) - 0.02 && guard < 500) {
+  while (t < endAt - 0.02 && guard < 500) {
     guard += 1;
     const src = ctx.createBufferSource();
     src.buffer = lb;
     src.connect(master);
     src.start(t);
+    try { src.stop(Math.max(t, endAt)); } catch (e) { /* ignore */ }
     t += lb.duration;
   }
 }
