@@ -36,6 +36,7 @@ const state = {
     from: 1,
     to: 1,
     segments: [],
+    selected: [],
   },
 };
 
@@ -152,6 +153,32 @@ function findSegments(name) {
   return segs;
 }
 
+// 勾选区段 -> 0 基步骤下标（去重、升序）
+function selectedIndices() {
+  const out = new Set();
+  for (const si of state.portrait.selected || []) {
+    const seg = state.portrait.segments[si];
+    if (!seg) continue;
+    for (let i = seg.start; i <= seg.end; i++) out.add(i);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function rangeIndices(from, to) {
+  const out = [];
+  for (let i = from - 1; i < to; i++) out.push(i);
+  return out;
+}
+
+// 有勾选区段就用勾选的，否则用「替换范围」输入框
+function targetIndices(mask, fromSel, toSel) {
+  const picked = selectedIndices();
+  if (picked.length) return { indices: picked, mode: "segments" };
+  const from = clampStep(mask.querySelector(fromSel).value);
+  const to = clampStep(mask.querySelector(toSel).value);
+  return { indices: rangeIndices(Math.min(from, to), Math.max(from, to)), mode: "range" };
+}
+
 function speakerPortrait(st, name) {
   if (!st || !Array.isArray(st.portraits)) return null;
   if (st.dialog && st.dialog.speaker) {
@@ -167,7 +194,7 @@ function speakerPortrait(st, name) {
   return it || null;
 }
 
-async function replacePortraitsRange(from, to) {
+async function replacePortraitsAt(indices) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   const asset = state.portrait.newAsset;
@@ -183,7 +210,7 @@ async function replacePortraitsRange(from, to) {
   const newGroup = newData.groups[gi];
   const newFaces = newGroup.faces || [];
 
-  for (let i = from - 1; i < to; i++) {
+  for (const i of indices) {
     const st = steps[i];
     if (!st) continue;
     let p = speakerPortrait(st, name);
@@ -238,11 +265,11 @@ async function replacePortraitsRange(from, to) {
   return result;
 }
 
-function deletePortraitsRange(from, to) {
+function deletePortraitsAt(indices) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   let n = 0;
-  for (let i = from - 1; i < to; i++) {
+  for (const i of indices) {
     const st = steps[i];
     if (!st) continue;
     const before = (st.portraits || []).length;
@@ -259,13 +286,13 @@ function deletePortraitsRange(from, to) {
   return n;
 }
 
-function renameSpeakerRange(from, to) {
+function renameSpeakerAt(indices) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   const next = (state.portrait.newName || "").trim();
   if (!name || !next) return 0;
   let n = 0;
-  for (let i = from - 1; i < to; i++) {
+  for (const i of indices) {
     const st = steps[i];
     if (!st || speakerNameOf(st) !== name) continue;
     st.dialog.name = next;
@@ -350,7 +377,7 @@ export function openBatchModal(applied) {
   };
   state.portrait = {
     name: "", newName: "", newAsset: null, newData: null, groupIndex: 0,
-    addIfMissing: true, from: cur, to: cur, segments: [],
+    addIfMissing: true, from: cur, to: cur, segments: [], selected: [],
   };
 
   const body = `
@@ -480,10 +507,10 @@ export function openBatchModal(applied) {
         } else {
           if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
           if (!state.portrait.newAsset) { UI.status("请先选择一个立绘"); return; }
-          const pa = Math.min(clampStep(mask.querySelector("#batch-pt-from").value), clampStep(mask.querySelector("#batch-pt-to").value));
-          const pb = Math.max(clampStep(mask.querySelector("#batch-pt-from").value), clampStep(mask.querySelector("#batch-pt-to").value));
-          const res = await replacePortraitsRange(pa, pb);
-          msgs.push(`已替换 ${res.count} 步的立绘（${pa}–${pb}）`);
+          const t = targetIndices(mask, "#batch-pt-from", "#batch-pt-to");
+          if (!t.indices.length) { UI.status("没有可操作的范围"); return; }
+          const res = await replacePortraitsAt(t.indices);
+          msgs.push(`已替换 ${res.count} 步的立绘（${t.indices.length} 步范围内）`);
           mask = null; closeModal();
           if (onApplied) onApplied(msgs.join("；"));
           if (res.missing.length) missingReport(res.missing);
@@ -576,31 +603,73 @@ export function openBatchModal(applied) {
   const names = Array.from(new Set((S.project.steps || []).map(speakerNameOf).filter(Boolean)));
   namesList.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
 
+  const updateSegSummary = () => {
+    const sum = segBox.querySelector("#batch-seg-sum");
+    if (!sum) return;
+    const picked = state.portrait.selected || [];
+    if (!picked.length) {
+      sum.textContent = "未勾选区段时，按下方「替换范围」生效";
+      return;
+    }
+    let steps = 0;
+    for (const si of picked) {
+      const seg = state.portrait.segments[si];
+      if (seg) steps += seg.end - seg.start + 1;
+    }
+    sum.textContent = `已勾选 ${picked.length} 个区段，共 ${steps} 步`;
+  };
+
   const renderSegments = () => {
     const name = (nameEl.value || "").trim();
     state.portrait.name = name;
     state.portrait.segments = name ? findSegments(name) : [];
+    state.portrait.selected = [];
     if (!name) { segBox.innerHTML = "尚未查找"; segBox.classList.add("hint"); return; }
     if (!state.portrait.segments.length) {
       segBox.innerHTML = `没有找到说话者为「${escapeHtml(name)}」的步骤`;
       return;
     }
     segBox.classList.remove("hint");
-    segBox.innerHTML = state.portrait.segments.map((s, i) => {
-      const a = s.start + 1;
-      const b = s.end + 1;
-      const n = b - a + 1;
-      return `<button class="seg" data-i="${i}">第 ${a}–${b} 步（${n} 步）</button>`;
-    }).join("");
-    segBox.querySelectorAll(".seg").forEach((btn) => {
-      btn.onclick = () => {
-        const s = state.portrait.segments[Number(btn.dataset.i)];
-        ptFrom.value = s.start + 1;
-        ptTo.value = s.end + 1;
-        segBox.querySelectorAll(".seg").forEach((x) => x.classList.remove("on"));
-        btn.classList.add("on");
+    segBox.innerHTML = `
+      <div class="batch-seg-tools">
+        <label class="batch-inline"><input type="checkbox" id="batch-seg-all"> 全选</label>
+        <button class="small" id="batch-seg-invert">反选</button>
+        <span id="batch-seg-sum" class="hint"></span>
+      </div>
+      <div class="batch-seg-list">
+        ${state.portrait.segments.map((s, i) => {
+          const a = s.start + 1;
+          const b = s.end + 1;
+          const n = b - a + 1;
+          return `<label class="batch-seg-row"><input type="checkbox" class="batch-seg-chk" data-i="${i}">
+            <span>第 ${a}–${b} 步（${n} 步）</span>
+            <button class="small seg-fill" type="button" data-i="${i}">填入范围</button></label>`;
+        }).join("")}
+      </div>`;
+    const chks = () => [...segBox.querySelectorAll(".batch-seg-chk")];
+    const sync = () => {
+      state.portrait.selected = chks().filter((c) => c.checked).map((c) => Number(c.dataset.i));
+      updateSegSummary();
+    };
+    chks().forEach((c) => { c.onchange = sync; });
+    const all = segBox.querySelector("#batch-seg-all");
+    if (all) all.onchange = () => { chks().forEach((c) => { c.checked = all.checked; }); sync(); };
+    const inv = segBox.querySelector("#batch-seg-invert");
+    if (inv) inv.onclick = () => { chks().forEach((c) => { c.checked = !c.checked; }); if (all) all.checked = false; sync(); };
+    segBox.querySelectorAll(".seg-fill").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const seg = state.portrait.segments[Number(btn.dataset.i)];
+        // 切回“范围模式”：清空勾选，避免两种目标同时生效
+        chks().forEach((c) => { c.checked = false; });
+        if (all) all.checked = false;
+        sync();
+        ptFrom.value = seg.start + 1;
+        ptTo.value = seg.end + 1;
       };
     });
+    sync();
   };
   mask.querySelector("#batch-sp-find").onclick = renderSegments;
   nameEl.oninput = () => { state.portrait.name = (nameEl.value || "").trim(); };
@@ -634,20 +703,20 @@ export function openBatchModal(applied) {
 
   mask.querySelector("#batch-pt-delete").onclick = () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
-    const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const n = deletePortraitsRange(a, b);
+    const t = targetIndices(mask, "#batch-pt-from", "#batch-pt-to");
+    if (!t.indices.length) { UI.status("没有可操作的范围"); return; }
+    const n = deletePortraitsAt(t.indices);
     mask = null; closeModal();
-    if (onApplied) onApplied(`已删除 ${n} 步中该说话者的立绘（${a}–${b}）`);
+    if (onApplied) onApplied(`已删除 ${n} 步中该说话者的立绘（${t.indices.length} 步范围内）`);
   };
   mask.querySelector("#batch-pt-replace").onclick = async () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
     if (!state.portrait.newAsset) { UI.status("请先选择一个立绘"); return; }
-    const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const res = await replacePortraitsRange(a, b);
+    const t = targetIndices(mask, "#batch-pt-from", "#batch-pt-to");
+    if (!t.indices.length) { UI.status("没有可操作的范围"); return; }
+    const res = await replacePortraitsAt(t.indices);
     mask = null; closeModal();
-    if (onApplied) onApplied(`已替换 ${res.count} 步的立绘（${a}–${b}）`);
+    if (onApplied) onApplied(`已替换 ${res.count} 步的立绘（${t.indices.length} 步范围内）`);
     if (res.missing.length) missingReport(res.missing);
   };
   const newNameEl = mask.querySelector("#batch-sp-newname");
@@ -656,11 +725,11 @@ export function openBatchModal(applied) {
     const next = (newNameEl.value || "").trim();
     if (!next) { UI.status("请输入新名字"); return; }
     state.portrait.newName = next;
-    const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const n = renameSpeakerRange(a, b);
+    const t = targetIndices(mask, "#batch-pt-from", "#batch-pt-to");
+    if (!t.indices.length) { UI.status("没有可操作的范围"); return; }
+    const n = renameSpeakerAt(t.indices);
     mask = null; closeModal();
-    if (onApplied) onApplied(`已把 ${n} 步的说话者改名为「${next}」（${a}–${b}）`);
+    if (onApplied) onApplied(`已把 ${n} 步的说话者改名为「${next}」（${t.indices.length} 步范围内）`);
   };
 
   render();
