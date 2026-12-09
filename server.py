@@ -545,9 +545,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/clientlog":
             body = self._read_json_body()
             try:
+                logfile = config.CACHE_DIR / "clientlog.txt"
                 line = json.dumps(body, ensure_ascii=False)
-                with open(config.CACHE_DIR / "clientlog.txt", "a", encoding="utf-8") as f:
+                with open(logfile, "a", encoding="utf-8") as f:
                     f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n")
+                # 防止长期使用把诊断日志写爆
+                try:
+                    if logfile.stat().st_size > 256 * 1024:
+                        lines = logfile.read_text(encoding="utf-8").splitlines()[-200:]
+                        logfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                except OSError:
+                    pass
             except Exception:
                 pass
             return self._json({"ok": True})

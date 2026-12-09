@@ -288,4 +288,19 @@ a.btn-link:hover { background: #7d6026; }
   text-shadow: none !important;
   -webkit-text-stroke: 0 !important;
 }
+/* 选中文字时浏览器会用 ::selection 的不透明颜色重绘字形，透明覆盖层会因此“显形”，
+   和画布上的文字叠成两层。画布才是编辑态的可见文字层，所以选中字形也强制透明，
+   只保留选区底色。 */
+.inline-name::selection,
+.inline-text::selection,
+.inline-prefix::selection,
+.inline-loc-line::selection,
+.inline-name *::selection,
+.inline-text *::selection,
+.inline-prefix *::selection,
+.inline-loc-line *::selection {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: rgba(78, 159, 232, 0.35);
+}
 .inline-text, .inline-name { caret-color: #fff; }
