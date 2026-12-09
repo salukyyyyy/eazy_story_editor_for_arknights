@@ -777,16 +777,20 @@ class Handler(BaseHTTPRequestHandler):
             # 按导出设置里的目标码率重编码（浏览器 WebCodecs 的 bitrate 不稳定，
             # 由服务端 ffmpeg 统一到目标码率；源已达标则跳过）
             target_mbps = 0.0
+            encode_mode = "fast"
             try:
                 st = json.loads((d / "settings.json").read_text(encoding="utf-8"))
                 target_mbps = float(st.get("bitrateMbps") or 0)
+                encode_mode = str(st.get("encodeMode") or "fast")
             except Exception:
                 target_mbps = 0.0
-            if target_mbps > 0:
-                cur_mbps = float((exporter.probe_video(out) or {}).get("bit_rate") or 0) / 1e6
-                if cur_mbps < target_mbps * 0.95:
-                    tmp = d / "output_reencode.mp4"
-                    ok, err = exporter.reencode(out, tmp, target_mbps)
+            if target_mbps > 0 and encode_mode in ("vbr", "cbr"):
+                tmp = d / "output_reencode.mp4"
+                try:
+                    if encode_mode == "vbr":
+                        ok, err = exporter.reencode_vbr(out, tmp, target_mbps)
+                    else:
+                        ok, err = exporter.reencode(out, tmp, target_mbps)
                     if ok:
                         tmp.replace(out)
                     else:
@@ -794,6 +798,11 @@ class Handler(BaseHTTPRequestHandler):
                             tmp.unlink()
                         except OSError:
                             pass
+                except Exception:
+                    try:
+                        tmp.unlink()
+                    except OSError:
+                        pass
             info = exporter.probe_video(out)
             return self._json({"ok": True, "id": export_id, "url": f"/api/export/file/{export_id}",
                                "file": str(out), "size": out.stat().st_size, **info})

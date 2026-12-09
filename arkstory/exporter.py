@@ -105,3 +105,23 @@ def reencode(src: Path, out: Path, bitrate_mbps: float) -> tuple[bool, str]:
         return ok, (proc.stderr or "")[-4000:]
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"
+
+
+def reencode_vbr(src: Path, out: Path, bitrate_mbps: float) -> tuple[bool, str]:
+    """高质量 VBR：CRF 18 + 目标码率作为上限（不填充，文件远小于 CBR）。"""
+    b = max(1.0, min(300.0, float(bitrate_mbps or 90)))
+    cmd = [
+        ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(src),
+        "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "18",
+        "-maxrate", f"{b:g}M", "-bufsize", f"{b * 2:g}M",
+        "-pix_fmt", "yuv420p", "-c:a", "copy",
+        "-movflags", "+faststart", str(out),
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        ok = proc.returncode == 0 and out.exists() and out.stat().st_size > 0
+        return ok, (proc.stderr or "")[-4000:]
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"

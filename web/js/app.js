@@ -999,9 +999,16 @@ function openExportModal() {
   const body = `
     <div class="row"><label>分辨率</label><select id="ex-res">${["1080p", "1440p", "2160p"].map((r) => `<option value="${r}"${r === (ex.resolution || "1080p") ? " selected" : ""}>${r}</option>`).join("")}</select></div>
     <div class="row"><label>帧率</label><select id="ex-fps">${[30, 45, 60, 90].map((f) => `<option value="${f}"${f === (ex.fps || 60) ? " selected" : ""}>${f} fps</option>`).join("")}</select></div>
+    <div class="row"><label>编码方式</label>
+      <select id="ex-mode">
+        <option value="fast"${(ex.encodeMode || "fast") === "fast" ? " selected" : ""}>快速（不重编码，推荐）</option>
+        <option value="vbr"${ex.encodeMode === "vbr" ? " selected" : ""}>高画质 VBR（码率作为上限）</option>
+        <option value="cbr"${ex.encodeMode === "cbr" ? " selected" : ""}>固定码率 CBR（体积≈码率×时长，最慢）</option>
+      </select>
+    </div>
     <div class="row"><label>比特率</label>
       <input id="ex-bitrate" type="number" min="5" max="300" step="5" value="${ex.bitrateMbps != null ? ex.bitrateMbps : 90}" style="width:90px">
-      <span class="hint">Mbps（默认 90；导出时由服务端 ffmpeg 重编码到该码率，越高文件越大、导出越慢）</span>
+      <span class="hint">Mbps（仅 VBR/CBR 模式生效，默认 90；CBR 体积≈码率×时长，VBR 为上限）</span>
     </div>
     <div class="row"><label>导出范围</label>
       <input id="ex-from" type="number" min="1" max="${total}" value="1" style="width:80px">
@@ -1030,17 +1037,28 @@ function openExportModal() {
     const v = parseFloat($("ex-bitrate").value);
     return Math.min(300, Math.max(1, Number.isFinite(v) ? v : 90));
   }
+  function getMode() {
+    const el = $("ex-mode");
+    return el ? el.value : "fast";
+  }
   function updateEst() {
     const res = $("ex-res").value;
     const fps = parseInt($("ex-fps").value, 10);
     const bitrateMbps = getBitrate();
+    const mode = getMode();
     const range = getRange();
     const est = buildTimeline(S.project, { ...s, resolution: res, fps }, { from: range.from - 1, to: range.to - 1 });
     const d = dims[res] || dims["1080p"];
-    $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${Math.ceil(est.duration * fps)} 帧（${d[0]}×${d[1]} @ ${fps}fps · ${bitrateMbps} Mbps）`;
+    const brEl = $("ex-bitrate");
+    if (brEl) brEl.disabled = mode === "fast";
+    let sizeHint = "文件较小（取决于画面复杂度）";
+    if (mode === "cbr") sizeHint = `约 ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
+    else if (mode === "vbr") sizeHint = `≤ ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
+    $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${Math.ceil(est.duration * fps)} 帧（${d[0]}×${d[1]} @ ${fps}fps · ${mode === "fast" ? "不重编码" : bitrateMbps + " Mbps"} · ${sizeHint}）`;
   }
   $("ex-res").onchange = updateEst;
   $("ex-fps").onchange = updateEst;
+  $("ex-mode").onchange = updateEst;
   $("ex-bitrate").oninput = updateEst;
   $("ex-from").oninput = updateEst;
   $("ex-to").oninput = updateEst;
@@ -1063,15 +1081,16 @@ function openExportModal() {
     const res = $("ex-res").value;
     const fps = parseInt($("ex-fps").value, 10);
     const bitrateMbps = getBitrate();
+    const encodeMode = getMode();
     const range = getRange();
-    if (S.state && S.state.settings) S.state.settings.export = { resolution: res, fps, bitrateMbps };
+    if (S.state && S.state.settings) S.state.settings.export = { resolution: res, fps, bitrateMbps, encodeMode };
     const bar = $("ex-bar");
     const status = $("ex-status");
     const result = $("ex-result");
     if (status) status.textContent = "准备中…";
     try {
       if (status) status.textContent = `准备导出第 ${range.from}–${range.to} 步…`;
-      const out = await exportMp4(S.project, { resolution: res, fps, bitrateMbps, range }, (p) => {
+      const out = await exportMp4(S.project, { resolution: res, fps, bitrateMbps, encodeMode, range }, (p) => {
         let pct = 0.02;
         if (p.stage === "audio") pct = 0.05 + 0.3 * (p.pct || 0);
         else if (p.stage === "video") pct = 0.35 + 0.5 * (p.pct || 0);
