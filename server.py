@@ -20,6 +20,39 @@ from arkstory import bundle, catalog, config, exporter, extract, importer, names
 
 EXPORT_ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
 
+# 静态资源防缓存：文档与未带版本号的请求一律不缓存；带 ?v=<mtime> 的资源可长期缓存。
+# WebView2 / Edge 会按 URL 缓存旧 CSS/JS，改完代码不生效时就是它导致的。
+_STATIC_CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
+_STATIC_CACHE_NONE = "no-store, max-age=0, must-revalidate"
+_HTML_ASSET_RE = re.compile(r'(?P<attr>\b(?:src|href))\s*=\s*"(?P<url>/[^"?#]+)"')
+_JS_IMPORT_RE = re.compile(
+    r'(?P<pre>\bfrom\s*|\bimport\s*)(?P<q>["\'])(?P<url>\.{1,2}/[^"\']+?\.js)(?P=q)'
+)
+_CSS_URL_RE = re.compile(r'url\(\s*(?P<q>["\']?)(?P<url>/[^"\')]+)(?P=q)\s*\)')
+
+
+def _file_ver(path: Path) -> str:
+    try:
+        return str(int(path.stat().st_mtime))
+    except OSError:
+        return "0"
+
+
+def _stamp_url(url: str, referrer: Path) -> str:
+    """给本地静态资源 URL 追加 ?v=<文件 mtime>，文件一改版本就变。"""
+    if "?" in url or url.startswith(("http:", "https:", "//", "data:", "#")):
+        return url
+    try:
+        if url.startswith("/"):
+            target = (config.WEB_DIR / url.lstrip("/")).resolve()
+        else:
+            target = (referrer.parent / url).resolve()
+        if not target.is_file():
+            return url
+        return f"{url}?v={_file_ver(target)}"
+    except OSError:
+        return url
+
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/png", ".png")
@@ -216,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, obj, code: int = 200):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-        self._send(code, data, "application/json; charset=utf-8")
+        self._send(code, data, "application/json; charset=utf-8", cache="no-store")
 
     def _png(self, data: bytes):
         self._send(200, data, "image/png", cache="max-age=86400")
@@ -238,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             path, q = self._query()
             if path.startswith("/api/"):
                 return self._api_get(path, q)
-            return self._static(path)
+            return self._static(path, q)
         except BrokenPipeError:
             pass
         except Exception as e:
@@ -299,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         tmp.replace(target)
         return length - remaining
 
-    def _static(self, path: str):
+    def _static(self, path: str, q: dict | None = None):
         if path in ("", "/"):
             path = "/index.html"
         rel = urllib.parse.unquote(path.lstrip("/"))
@@ -307,7 +340,35 @@ class Handler(BaseHTTPRequestHandler):
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
             return self._send(404, b"not found", "text/plain")
         ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
-        self._send(200, target.read_bytes(), ctype)
+        data = target.read_bytes()
+        suffix = target.suffix.lower()
+        # 引用到的资源统一加 ?v=<mtime>，保证改完前端代码后浏览器/WebView 一定拿到新文件。
+        try:
+            if suffix == ".html":
+                text = data.decode("utf-8")
+                text = _HTML_ASSET_RE.sub(
+                    lambda m: f'{m.group("attr")}="{_stamp_url(m.group("url"), target)}"', text
+                )
+                data = text.encode("utf-8")
+            elif suffix in (".js", ".mjs"):
+                text = data.decode("utf-8")
+                text = _JS_IMPORT_RE.sub(
+                    lambda m: f'{m.group("pre")}{m.group("q")}'
+                              f'{_stamp_url(m.group("url"), target)}{m.group("q")}',
+                    text,
+                )
+                data = text.encode("utf-8")
+            elif suffix == ".css":
+                text = data.decode("utf-8")
+                text = _CSS_URL_RE.sub(
+                    lambda m: f'url({m.group("q")}{_stamp_url(m.group("url"), target)}{m.group("q")})',
+                    text,
+                )
+                data = text.encode("utf-8")
+        except UnicodeDecodeError:
+            pass
+        cache = _STATIC_CACHE_IMMUTABLE if (q or {}).get("v") else _STATIC_CACHE_NONE
+        self._send(200, data, ctype, cache=cache)
 
     def _api_get(self, path: str, q: dict):
         if path == "/api/state":

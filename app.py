@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT))
 import server as srv  # noqa: E402
 
 URL = "http://127.0.0.1:8737/"
+# 每次启动换一个文档 URL，避免 WebView2 复用旧页面/旧前端资源（改代码后不生效的元凶）。
+OPEN_URL = f"{URL}?v={int(time.time())}"
 EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -36,11 +38,11 @@ def wait_server(timeout=30.0):
 def open_browser_fallback():
     edge = next((p for p in EDGE_CANDIDATES if os.path.exists(p)), None)
     if edge:
-        subprocess.Popen([edge, f"--app={URL}", "--window-size=1600,1000"])
+        subprocess.Popen([edge, f"--app={OPEN_URL}", "--window-size=1600,1000"])
         print("Fallback: opened Edge app window")
     else:
         import webbrowser
-        webbrowser.open(URL)
+        webbrowser.open(OPEN_URL)
         print("Fallback: opened default browser")
     try:
         while True:
@@ -58,7 +60,7 @@ def main():
         import webview
         webview.create_window(
             "ArkStory · 明日方舟剧情还原编辑器",
-            URL,
+            OPEN_URL,
             width=1600,
             height=1000,
             min_size=(1200, 760),
