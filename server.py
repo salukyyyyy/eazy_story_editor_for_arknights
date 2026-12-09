@@ -229,7 +229,7 @@ def rebuild_catalog(game_dir: str) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ArkStory/0.1.1"
+    server_version = "ArkStory/0.1.2"
 
     def log_message(self, fmt, *args):
         pass
