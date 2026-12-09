@@ -7,6 +7,7 @@ import { renderInspector } from "./inspector.js";
 import { syncBgm, stopBgm, playSe, syncSeLoops, stopSeLoops } from "./audio.js";
 import { exportMp4, buildTimeline } from "./export.js";
 import { initInlineDialog, renderInlineDialog, hideInlineDialog } from "./inline.js";
+import { openBatchModal } from "./batch.js";
 import { initInlineLocation, renderInlineLocation, focusLocationTitle } from "./locinline.js";
 
 const $ = (id) => document.getElementById(id);
@@ -172,6 +173,11 @@ async function init() {
   UI.textChanged = onTextChanged;
   UI.openSettings = () => openSettings(false);
   UI.focusLocationTitle = focusLocationTitle;
+  UI.openBatch = () => openBatchModal((msg) => {
+    renderAll();
+    captureHistoryAndSave();
+    if (msg) setStatus(msg);
+  });
   UI.previewAnim = (key, anim) => {
     if (previewRaf) cancelAnimationFrame(previewRaf);
     S.previewAnim = { key, anim, start: performance.now() };

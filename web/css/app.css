@@ -292,3 +292,27 @@ a.btn-link:hover { background: #7d6026; }
    和画布上的文字叠成两层。画布才是编辑态的可见文字层，所以选中字形也强制透明，
    只保留选区底色。 */
 .inline-text, .inline-name { caret-color: #fff; }
+
+
+/* ---------- 批量编辑（独立功能，不影响既有样式） ---------- */
+.batch-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.batch-tab { flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg1); color: var(--dim); cursor: pointer; }
+.batch-tab.on { border-color: var(--accent); color: var(--accent); background: rgba(232,179,75,.12); }
+.batch-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.batch-range label { color: var(--dim); }
+.batch-range input[type="number"] { width: 90px; }
+.batch-panel { padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.batch-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.batch-row > label { color: var(--dim); min-width: 84px; }
+.batch-inline { display: inline-flex; align-items: center; gap: 4px; color: var(--dim); }
+.batch-picker { border: 1px solid var(--line); border-radius: 8px; background: var(--bg1); padding: 8px; }
+.batch-pick-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.batch-pick-head input { flex: 1; }
+.batch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
+.batch-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: var(--bg2); color: var(--text); cursor: pointer; font-size: 11px; text-align: left; }
+.batch-item img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; flex: 0 0 34px; }
+.batch-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-item.on { border-color: var(--accent); }
+.batch-segments { display: flex; gap: 6px; flex-wrap: wrap; }
+.batch-segments .seg { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg1); color: var(--text); cursor: pointer; }
+.batch-segments .seg.on { border-color: var(--accent); color: var(--accent); }
