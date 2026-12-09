@@ -60,15 +60,22 @@ function stepTiming(st, cfg) {
   return { transition: tr, typing, anim, hold, total, text };
 }
 
-export function buildTimeline(project, settings) {
+export function buildTimeline(project, settings, range) {
+  const all = project.steps || [];
+  let from = 0;
+  let to = Math.max(0, all.length - 1);
+  if (range) {
+    from = Math.max(0, Math.min(all.length - 1, Math.floor(range.from ?? 0)));
+    to = Math.max(from, Math.min(all.length - 1, Math.floor(range.to ?? all.length - 1)));
+  }
   let t = 0;
   const steps = [];
-  (project.steps || []).forEach((st, i) => {
-    const tm = stepTiming(st, settings);
+  for (let i = from; i <= to; i++) {
+    const tm = stepTiming(all[i], settings);
     steps.push({ index: i, start: t, ...tm });
     t += tm.total;
-  });
-  return { steps, duration: t };
+  }
+  return { steps, duration: t, from, to };
 }
 
 /* ---------------- audio ---------------- */
@@ -220,8 +227,8 @@ export async function renderAudio(project, timeline, settings, onProgress) {
   const segs = [];
   let cur = null;
   const crossfade = settings.bgm_crossfade != null ? Math.max(0, settings.bgm_crossfade) : 1.0;
-  timeline.steps.forEach((s, i) => {
-    const audio = project.steps[i].audio || {};
+  timeline.steps.forEach((s) => {
+    const audio = project.steps[s.index].audio || {};
     const bgm = audio.bgm || null;
     const volume = audio.bgmVolume != null ? audio.bgmVolume : 1;
     if (!bgm) {
@@ -253,8 +260,8 @@ export async function renderAudio(project, timeline, settings, onProgress) {
   const loopSegs = [];
   const activeLoops = new Map();
   const seKey = (se) => `${se.id || ""}|${se.clip || ""}`;
-  timeline.steps.forEach((s, i) => {
-    const audio = project.steps[i].audio || {};
+  timeline.steps.forEach((s) => {
+    const audio = project.steps[s.index].audio || {};
     const desired = new Map();
     for (const se of audio.se || []) {
       if (se && se.loop && se.id && se.clip) desired.set(seKey(se), se);
@@ -282,9 +289,9 @@ export async function renderAudio(project, timeline, settings, onProgress) {
   // One-shot SE / voice
   let seDone = 0;
   const oneShots = [];
-  timeline.steps.forEach((s, i) => {
-    const list = (project.steps[i].audio && project.steps[i].audio.se) || [];
-    for (const se of list) if (!se.loop) oneShots.push({ se, step: i, start: s.start });
+  timeline.steps.forEach((s) => {
+    const list = (project.steps[s.index].audio && project.steps[s.index].audio.se) || [];
+    for (const se of list) if (!se.loop) oneShots.push({ se, step: s.index, start: s.start });
   });
   for (const item of oneShots) {
     const audio = project.steps[item.step].audio || {};
@@ -447,7 +454,10 @@ async function putBinary(url, blob, onDetail) {
 
 export async function exportMp4(project, settings, onProgress) {
   const cfg = { ...((S.state && S.state.settings) || {}), ...settings };
-  const timeline = buildTimeline(project, cfg);
+  const range = settings && settings.range
+    ? { from: Math.max(0, (settings.range.from || 1) - 1), to: Math.max(0, (settings.range.to || project.steps.length) - 1) }
+    : null;
+  const timeline = buildTimeline(project, cfg, range);
   onProgress?.({ stage: "prepare", pct: 0.01, detail: "预计时长 " + timeline.duration.toFixed(1) + " 秒" });
 
   const audio = await renderAudio(project, timeline, cfg, onProgress);

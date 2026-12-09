@@ -994,10 +994,19 @@ function openExportModal() {
   }
   const s = (S.state && S.state.settings) || {};
   const ex = s.export || {};
+  const total = S.project.steps.length;
   const dims = { "1080p": [1920, 1080], "1440p": [2560, 1440], "2160p": [3840, 2160] };
   const body = `
     <div class="row"><label>分辨率</label><select id="ex-res">${["1080p", "1440p", "2160p"].map((r) => `<option value="${r}"${r === (ex.resolution || "1080p") ? " selected" : ""}>${r}</option>`).join("")}</select></div>
     <div class="row"><label>帧率</label><select id="ex-fps">${[30, 45, 60, 90].map((f) => `<option value="${f}"${f === (ex.fps || 60) ? " selected" : ""}>${f} fps</option>`).join("")}</select></div>
+    <div class="row"><label>导出范围</label>
+      <input id="ex-from" type="number" min="1" max="${total}" value="1" style="width:80px">
+      <span>到</span>
+      <input id="ex-to" type="number" min="1" max="${total}" value="${total}" style="width:80px">
+      <span class="hint">共 ${total} 步 · 含首尾</span>
+      <button class="small" id="ex-cur">仅当前步</button>
+      <button class="small" id="ex-all">全部</button>
+    </div>
     <div class="hint" id="ex-est"></div>
     <div class="progress"><div class="progress-bar" id="ex-bar"></div></div>
     <div class="hint" id="ex-status">逐帧渲染 + ffmpeg 编码，导出期间请勿关闭页面。</div>
@@ -1006,15 +1015,35 @@ function openExportModal() {
     { label: "关闭", onclick: closeModal },
     { label: "开始导出", cls: "primary", onclick: startExport },
   ]);
+  function getRange() {
+    const t = S.project.steps.length;
+    let a = Math.max(1, Math.min(t, parseInt($("ex-from").value, 10) || 1));
+    let b = Math.max(1, Math.min(t, parseInt($("ex-to").value, 10) || t));
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    return { from: a, to: b };
+  }
   function updateEst() {
     const res = $("ex-res").value;
     const fps = parseInt($("ex-fps").value, 10);
-    const est = buildTimeline(S.project, { ...s, resolution: res, fps });
+    const range = getRange();
+    const est = buildTimeline(S.project, { ...s, resolution: res, fps }, { from: range.from - 1, to: range.to - 1 });
     const d = dims[res] || dims["1080p"];
-    $("ex-est").textContent = `预计时长 ${est.duration.toFixed(1)} 秒，共 ${Math.ceil(est.duration * fps)} 帧（${d[0]}×${d[1]} @ ${fps}fps）`;
+    $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${Math.ceil(est.duration * fps)} 帧（${d[0]}×${d[1]} @ ${fps}fps）`;
   }
   $("ex-res").onchange = updateEst;
   $("ex-fps").onchange = updateEst;
+  $("ex-from").oninput = updateEst;
+  $("ex-to").oninput = updateEst;
+  $("ex-cur").onclick = () => {
+    $("ex-from").value = S.stepIndex + 1;
+    $("ex-to").value = S.stepIndex + 1;
+    updateEst();
+  };
+  $("ex-all").onclick = () => {
+    $("ex-from").value = 1;
+    $("ex-to").value = total;
+    updateEst();
+  };
   updateEst();
 
   let running = false;
@@ -1023,13 +1052,15 @@ function openExportModal() {
     running = true;
     const res = $("ex-res").value;
     const fps = parseInt($("ex-fps").value, 10);
+    const range = getRange();
     if (S.state && S.state.settings) S.state.settings.export = { resolution: res, fps };
     const bar = $("ex-bar");
     const status = $("ex-status");
     const result = $("ex-result");
     if (status) status.textContent = "准备中…";
     try {
-      const out = await exportMp4(S.project, { resolution: res, fps }, (p) => {
+      if (status) status.textContent = `准备导出第 ${range.from}–${range.to} 步…`;
+      const out = await exportMp4(S.project, { resolution: res, fps, range }, (p) => {
         let pct = 0.02;
         if (p.stage === "audio") pct = 0.05 + 0.3 * (p.pct || 0);
         else if (p.stage === "video") pct = 0.35 + 0.5 * (p.pct || 0);
