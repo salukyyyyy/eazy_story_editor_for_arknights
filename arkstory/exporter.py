@@ -49,7 +49,7 @@ def probe_video(path: Path) -> dict:
     ffprobe = ffmpeg_bin().replace("ffmpeg.exe", "ffprobe.exe")
     try:
         proc = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries", "format=duration:stream=width,height",
+            [ffprobe, "-v", "error", "-show_entries", "format=duration,bit_rate:stream=width,height",
              "-of", "json", str(path)],
             capture_output=True, text=True, timeout=60,
         )
@@ -60,6 +60,48 @@ def probe_video(path: Path) -> dict:
             "width": streams[0].get("width"),
             "height": streams[0].get("height"),
             "duration": float((data.get("format") or {}).get("duration") or 0),
+            "bit_rate": int(float((data.get("format") or {}).get("bit_rate") or 0)),
         }
     except Exception:
         return {}
+
+
+def reencode(src: Path, out: Path, bitrate_mbps: float) -> tuple[bool, str]:
+    """用 libx264 把视频重编码到目标码率（CBR + 填充），音轨直接 copy。"""
+    b = max(1.0, min(300.0, float(bitrate_mbps or 90)))
+    cmd = [
+        ffmpeg_bin(),
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(src),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-b:v",
+        f"{b:g}M",
+        "-minrate",
+        f"{b:g}M",
+        "-maxrate",
+        f"{b:g}M",
+        "-bufsize",
+        f"{b * 2:g}M",
+        "-x264-params",
+        "nal-hrd=cbr:force-cfr=1",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "copy",
+        "-movflags",
+        "+faststart",
+        str(out),
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        ok = proc.returncode == 0 and out.exists() and out.stat().st_size > 0
+        return ok, (proc.stderr or "")[-4000:]
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"

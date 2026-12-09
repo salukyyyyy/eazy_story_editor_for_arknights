@@ -311,18 +311,23 @@ export async function renderAudio(project, timeline, settings, onProgress) {
 /* ---------------- video ---------------- */
 
 async function pickCodec(width, height, fps, bitrate) {
+  // 高码率需要更高的 H.264 level（4.1 上限约 62.5Mbps，5.0 约 168Mbps，5.1 约 240Mbps）
+  const high = bitrate >= 50e6;
   const cands = height >= 2160
-    ? ["avc1.640033", "avc1.640032", "avc1.4d0028"]
+    ? ["avc1.640034", "avc1.640033", "avc1.640032", "avc1.4d0034"]
     : height >= 1440
-      ? ["avc1.640032", "avc1.640028", "avc1.4d0028"]
-      : ["avc1.640028", "avc1.4d0028", "avc1.42001f"];
+      ? ["avc1.640033", "avc1.640034", "avc1.640032", "avc1.4d0033", "avc1.640028"]
+      : high
+        ? ["avc1.640032", "avc1.640033", "avc1.640034", "avc1.4d0032", "avc1.640028"]
+        : ["avc1.640028", "avc1.4d0028", "avc1.42001f"];
   for (const codec of cands) {
     try {
-      const r = await VideoEncoder.isConfigSupported({ codec, width, height, framerate: fps, bitrate });
+      const config = { codec, width, height, framerate: fps, bitrate, avc: { format: "avc" }, latencyMode: "quality" };
+      const r = await VideoEncoder.isConfigSupported(config);
       if (r.supported) return codec;
     } catch (e) { /* try next */ }
   }
-  throw new Error("当前浏览器不支持 H.264 WebCodecs 编码（请使用新版 Edge/Chrome）");
+  throw new Error("当前浏览器不支持该分辨率/比特率的 H.264 编码（请用新版 Edge/Chrome，或把比特率调低一些）");
 }
 
 function locateStep(timeline, t) {
@@ -348,7 +353,8 @@ export async function renderVideo(project, timeline, settings, onProgress) {
   canvas.height = height;
   const stage = new Stage(canvas);
   const totalFrames = Math.max(1, Math.ceil(timeline.duration * fps));
-  const bitrate = Math.min(80e6, Math.max(6e6, Math.round(width * height * fps * 0.1)));
+  const bitrateMbps = Math.min(300, Math.max(1, Number(settings && settings.bitrateMbps != null ? settings.bitrateMbps : 90) || 90));
+  const bitrate = Math.round(bitrateMbps * 1e6);
   const codec = await pickCodec(width, height, fps, bitrate);
 
   const target = new Mp4Muxer.ArrayBufferTarget();
