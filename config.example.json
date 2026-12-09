@@ -1,0 +1,17 @@
+{
+  "game_dir": "",
+  "settings": {
+    "typewriter_cps": 30.0,
+    "pause_base": 1.4,
+    "pause_per_char": 0.03,
+    "stage_width": 1920,
+    "stage_height": 1080,
+    "show_native_ui": true,
+    "bgm_crossfade": 1.0,
+    "export": {
+      "resolution": "1080p",
+      "fps": 60
+    }
+  },
+  "last_project": ""
+}

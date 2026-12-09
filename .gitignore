@@ -1,0 +1,28 @@
+# ---- 本地运行时数据：含游戏素材、剧情文本与本机路径，禁止上传 ----
+cache/
+projects/
+config.json
+python_path.txt
+
+# ---- 解包 / 导出产物 ----
+exports/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+pip-wheel-metadata/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,614 @@
+"""Local HTTP server for the Arknights story editor."""
+import json
+import mimetypes
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+from arkstory import bundle, catalog, config, exporter, extract, importer, names, project, ui_assets  # noqa: E402
+
+EXPORT_ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
+
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/png", ".png")
+mimetypes.add_type("font/woff2", ".woff2")
+
+STATE_LOCK = threading.Lock()
+STATE = {
+    "config": None,
+    "names": None,
+    "catalog": None,
+    "started_at": time.time(),
+}
+
+
+def init_state():
+    cfg = config.load_config()
+    gd = cfg.get("game_dir") or ""
+    if not config.validate_game_dir(gd):
+        detected = config.detect_game_dir()
+        if detected:
+            gd = detected
+            cfg["game_dir"] = gd
+            config.save_config(cfg)
+    nm = names.load_names()
+    cat = None
+    if gd and config.validate_game_dir(gd):
+        try:
+            cat = catalog.load(force=False, game_dir=gd)
+        except Exception:
+            traceback.print_exc()
+    with STATE_LOCK:
+        STATE["config"] = cfg
+        STATE["names"] = nm
+        STATE["catalog"] = cat
+    counts = {}
+    if cat:
+        for i in cat.get("items") or []:
+            counts[i["cat"]] = counts.get(i["cat"], 0) + 1
+    print(f"[init] game_dir={gd!r}")
+    print(f"[init] catalog items={len(cat['items']) if cat else 0} {counts}")
+    print(f"[init] operators={len(nm.get('operators') or {})} skins={len(nm.get('skins') or {})}")
+
+
+def state_payload() -> dict:
+    with STATE_LOCK:
+        cfg = STATE["config"]
+        nm = STATE["names"]
+        cat = STATE["catalog"]
+    counts = {}
+    total = 0
+    if cat:
+        for i in cat.get("items") or []:
+            counts[i["cat"]] = counts.get(i["cat"], 0) + 1
+            total += 1
+    return {
+        "game_dir": cfg.get("game_dir", "") if cfg else "",
+        "game_dir_valid": config.validate_game_dir(cfg.get("game_dir")) if cfg else False,
+        "settings": (cfg or {}).get("settings", {}),
+        "catalog": {
+            "built_at": (cat or {}).get("built_at"),
+            "version": (cat or {}).get("version", ""),
+            "counts": counts,
+            "total": total,
+        },
+        "names": {
+            "operators": len((nm or {}).get("operators") or {}),
+            "skins": len((nm or {}).get("skins") or {}),
+        },
+        "projects": project.list_projects(),
+        "started_at": STATE["started_at"],
+    }
+
+
+def build_demo() -> dict:
+    """Demo project used for smoke tests / first-run showcase."""
+    def pick(cat, logical=None, char_id=None):
+        for i in catalog.items(cat):
+            if logical and i["logical"] == logical:
+                return i
+            if char_id and i.get("char_id") == char_id and i["cat"] == "portrait":
+                return i
+        return None
+
+    bg = pick("background", "71_g10_bottomruins")
+    if bg is None:
+        bg = (catalog.items("background") or [None])[0]
+    siege = pick("portrait", char_id="char_112_siege")
+    kalts = pick("portrait", char_id="char_003_kalts")
+    if siege is None:
+        siege = (catalog.items("portrait") or [None])[0]
+    if kalts is None:
+        kalts = siege
+
+    def portrait_item(i, key, slot, face=0, scale=1.0, layer=0):
+        if not i:
+            return None
+        return {
+            "key": key, "assetId": i["id"], "groupIndex": 0, "faceIndex": face,
+            "slot": slot, "x": 0, "y": 0, "scale": scale, "flip": False, "layer": layer,
+        }
+
+    def step(sid, bgitem, portraits, dialog, transition="cut"):
+        return {
+            "id": sid,
+            "bg": {"id": bgitem["id"], "display": bgitem.get("display"), "logical": bgitem["logical"]} if bgitem else None,
+            "cg": None,
+            "portraits": [p for p in portraits if p],
+            "dialog": dialog,
+            "effects": [],
+            "audio": {"bgm": dict(bgm) if bgm else None, "se": []},
+            "transition": {"type": transition, "duration": 0.5 if transition != "cut" else 0},
+        }
+
+    bgm = None
+    for i in catalog.items("bgm"):
+        if "act1mainss" in i["logical"]:
+            bgm = {"id": i["id"], "display": i["display"], "logical": i["logical"]}
+            break
+
+    def rich_spans(text, mapping):
+        out = []
+        for sub, style in mapping:
+            i = text.find(sub)
+            if i >= 0:
+                out.append({"start": i, "end": i + len(sub), "presetId": "demo", "style": style})
+        return out
+
+    t1 = "既然东西吃完了，那就和我说说吧。"
+    t2 = "看来你还没有弄清楚自己的处境。"
+    t3 = "那些在战后丢了工作、走上歪路的家伙，一向擅长把自己的错都怪在别人和社会的头上。"
+    t4 = "所以他们需要一个发泄怒火的对象。"
+    gold = {"size": 42, "bold": True, "color": "#f0c46a"}
+    warn = {"size": 40, "bold": True, "color": "#e05a5a"}
+    p1 = portrait_item(siege, "pt_demo_1", "center", 0, 1.0, 0)
+    p2 = portrait_item(siege, "pt_demo_2", "center", 1, 1.0, 0)
+    p3 = portrait_item(siege, "pt_demo_3", "center", 2, 1.0, 0)
+    left = portrait_item(kalts, "pt_demo_k", "left", 0, 1.0, 0)
+    steps = [
+        step("demo_s1", bg, [p1], {"speaker": "pt_demo_1", "name": "推进之王", "text": t1, "continuePrev": False, "rich": rich_spans(t1, [("东西吃完了", gold)])}),
+        step("demo_s2", bg, [p2], {"speaker": "pt_demo_2", "name": "推进之王", "text": t2, "continuePrev": False, "rich": rich_spans(t2, [("处境", warn)])}, "fade"),
+        step("demo_s3", bg, [p3], {"speaker": "pt_demo_3", "name": "推进之王", "text": t3, "continuePrev": False, "rich": rich_spans(t3, [("走上歪路", gold), ("别人和社会", warn)])}),
+        step("demo_s4", bg, [p3], {"speaker": "pt_demo_3", "name": "推进之王", "text": t4, "continuePrev": True, "rich": rich_spans(t4, [("发泄怒火", warn)])}),
+        step("demo_s5", bg, [p3, left], {"speaker": "pt_demo_k", "name": "凯尔希", "text": "你猜在看到你头上的那对角之后，他们会怎么做？", "continuePrev": False, "rich": []}, "black"),
+    ]
+    # demo animation / effects
+    p2["anim"] = {
+        "duration": 1.4,
+        "keys": [
+            {"t": 0, "x": 0, "y": 0, "scale": 1.0, "alpha": 0},
+            {"t": 1, "x": 0, "y": 0, "scale": 1.0, "alpha": 1},
+        ],
+    }
+    steps[2]["bgAnim"] = {
+        "duration": 2.0,
+        "keys": [
+            {"t": 0, "x": 0, "y": 0, "scale": 1.0, "alpha": 1, "ease": "easeOut"},
+            {"t": 1, "x": 0, "y": 0, "scale": 1.05, "alpha": 1},
+        ],
+    }
+    steps[2]["effects"] = [{"type": "shake", "duration": 0.45, "intensity": 6}]
+    return {
+        "version": 1,
+        "name": "示例：剧情效果演示",
+        "settings": {"stage_width": 1920, "stage_height": 1080},
+        "steps": steps,
+    }
+
+
+def rebuild_catalog(game_dir: str) -> dict:
+    cat = catalog.load(force=True, game_dir=game_dir)
+    with STATE_LOCK:
+        STATE["catalog"] = cat
+    return cat
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "ArkStory/0.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    # ---------- helpers ----------
+    def _send(self, code: int, data: bytes, ctype: str, cache: str | None = None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        if cache:
+            self.send_header("Cache-Control", cache)
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except BrokenPipeError:
+            pass
+
+    def _json(self, obj, code: int = 200):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self._send(code, data, "application/json; charset=utf-8")
+
+    def _png(self, data: bytes):
+        self._send(200, data, "image/png", cache="max-age=86400")
+
+    def _read_json_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def _query(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        return parsed.path, urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+
+    # ---------- routing ----------
+    def do_GET(self):
+        try:
+            path, q = self._query()
+            if path.startswith("/api/"):
+                return self._api_get(path, q)
+            return self._static(path)
+        except BrokenPipeError:
+            pass
+        except Exception as e:
+            traceback.print_exc()
+            try:
+                self._json({"error": str(e)}, 500)
+            except Exception:
+                pass
+
+    def do_POST(self):
+        try:
+            path, q = self._query()
+            if not path.startswith("/api/"):
+                return self._json({"error": "not found"}, 404)
+            return self._api_post(path, q)
+        except Exception as e:
+            traceback.print_exc()
+            try:
+                self._json({"error": str(e)}, 500)
+            except Exception:
+                pass
+
+    def do_PUT(self):
+        try:
+            path, q = self._query()
+            if not (path.startswith("/api/export/video/") or path.startswith("/api/export/audio/")):
+                return self._json({"error": "not found"}, 404)
+            export_id = path.rsplit("/", 1)[-1]
+            if not EXPORT_ID_RE.match(export_id):
+                return self._json({"error": "bad export id"}, 400)
+            d = config.EXPORTS_DIR / export_id
+            if not d.is_dir():
+                return self._json({"error": "export session not found"}, 404)
+            filename = "video.mp4" if "/video/" in path else "audio.wav"
+            target = d / filename
+            written = self._read_to_file(target)
+            return self._json({"ok": True, "bytes": written})
+        except Exception as e:
+            traceback.print_exc()
+            try:
+                self._json({"error": str(e)}, 500)
+            except Exception:
+                pass
+
+    def _read_to_file(self, target: Path) -> int:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise ValueError("empty body")
+        tmp = target.with_suffix(target.suffix + ".part")
+        remaining = length
+        with open(tmp, "wb") as f:
+            while remaining > 0:
+                chunk = self.rfile.read(min(1 << 20, remaining))
+                if not chunk:
+                    break
+                f.write(chunk)
+                remaining -= len(chunk)
+        tmp.replace(target)
+        return length - remaining
+
+    def _static(self, path: str):
+        if path in ("", "/"):
+            path = "/index.html"
+        rel = urllib.parse.unquote(path.lstrip("/"))
+        target = (config.WEB_DIR / rel).resolve()
+        if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
+            return self._send(404, b"not found", "text/plain")
+        ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        self._send(200, target.read_bytes(), ctype)
+
+    def _api_get(self, path: str, q: dict):
+        if path == "/api/state":
+            return self._json(state_payload())
+
+        if path == "/api/catalog":
+            cat = (q.get("cat") or [None])[0]
+            query = (q.get("q") or [""])[0].strip().lower()
+            items = catalog.items(cat)
+            if query:
+                items = [
+                    i for i in items
+                    if query in (i.get("display") or "").lower()
+                    or query in (i.get("logical") or "").lower()
+                    or query in (i.get("operator") or "").lower()
+                ]
+            return self._json({"items": items, "count": len(items)})
+
+        if path == "/api/names":
+            with STATE_LOCK:
+                nm = STATE["names"] or {}
+            return self._json({
+                "operators": nm.get("operators") or {},
+                "skins": nm.get("skins") or {},
+                "chapters": nm.get("chapters") or {},
+                "stories": nm.get("stories") or {},
+            })
+
+        if path.startswith("/api/thumb/"):
+            item = catalog.get(path.rsplit("/", 1)[-1])
+            if not item:
+                return self._json({"error": "asset not found"}, 404)
+            return self._png(extract.thumb(item))
+
+        if path.startswith("/api/full/"):
+            item = catalog.get(path.rsplit("/", 1)[-1])
+            if not item:
+                return self._json({"error": "asset not found"}, 404)
+            return self._png(extract.full(item))
+
+        if path.startswith("/api/tex/"):
+            item = catalog.get(path.rsplit("/", 1)[-1])
+            if not item:
+                return self._json({"error": "asset not found"}, 404)
+            tex = (q.get("name") or [""])[0]
+            alpha = (q.get("alpha") or [None])[0]
+            if not tex:
+                return self._json({"error": "name required"}, 400)
+            maxw = (q.get("max") or [None])[0]
+            max_width = int(maxw) if maxw and str(maxw).isdigit() else None
+            return self._png(extract.part(item, tex, alpha, max_width=max_width))
+
+        if path.startswith("/api/portrait/"):
+            item = catalog.get(path.rsplit("/", 1)[-1])
+            if not item:
+                return self._json({"error": "asset not found"}, 404)
+            return self._json(extract.portrait_data(item))
+
+        if path.startswith("/api/charparts/"):
+            item = catalog.get(path.rsplit("/", 1)[-1])
+            if not item:
+                return self._json({"error": "asset not found"}, 404)
+            data = extract.char_parts(item)
+            with STATE_LOCK:
+                nm = STATE["names"] or {}
+            skins = nm.get("skins") or {}
+            char_id = item.get("char_id", "")
+            for p in data["parts"]:
+                tex = p.get("texture", "")
+                if item["cat"] == "skin":
+                    suffix = tex[len(char_id):].lstrip("_") if char_id and tex.startswith(char_id) else ""
+                    if suffix and (suffix[0].isdigit() or suffix[0] == "+"):
+                        sid = f"{char_id}#{suffix}"
+                    elif suffix:
+                        sid = f"{char_id}@{suffix}"
+                    else:
+                        sid = tex
+                    info = skins.get(sid) or skins.get(tex) or {}
+                    name = info.get("name") if isinstance(info, dict) else None
+                    p["skin_id"] = sid
+                    p["label"] = name or tex
+                else:
+                    m = re.search(r"_(\d+)(\+)?$", tex)
+                    p["label"] = f"立绘 {m.group(1)}" + ("（含背景）" if m and m.group(2) else "") if m else tex
+            return self._json(data)
+
+        if path.startswith("/api/ui/"):
+            name = urllib.parse.unquote(path[len("/api/ui/"):])
+            try:
+                data = ui_assets.png_bytes_for(name, "sprite")
+            except KeyError:
+                try:
+                    data = ui_assets.png_bytes_for(name, "texture")
+                except KeyError:
+                    return self._json({"error": f"ui asset not found: {name}"}, 404)
+            return self._png(data)
+
+        if path.startswith("/api/export/file/"):
+            export_id = path.rsplit("/", 1)[-1]
+            if not EXPORT_ID_RE.match(export_id):
+                return self._json({"error": "bad export id"}, 400)
+            d = config.EXPORTS_DIR / export_id
+            out = d / "output.mp4"
+            if not out.exists():
+                return self._json({"error": "export not ready"}, 404)
+            name = "ArkStory-export.mp4"
+            try:
+                meta = json.loads((d / "project.json").read_text(encoding="utf-8"))
+                safe = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", str(meta.get("name") or "")).strip()[:60]
+                if safe:
+                    name = f"{safe}.mp4"
+            except Exception:
+                pass
+            data = out.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'attachment; filename="{name.encode("ascii", "ignore").decode() or "export.mp4"}"')
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except BrokenPipeError:
+                pass
+            return
+
+        if path == "/api/exports":
+            rows = []
+            for d in sorted(config.EXPORTS_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True) if config.EXPORTS_DIR.exists() else []:
+                out = d / "output.mp4"
+                if not out.exists():
+                    continue
+                name = d.name
+                try:
+                    meta = json.loads((d / "project.json").read_text(encoding="utf-8"))
+                    name = meta.get("name") or name
+                except Exception:
+                    pass
+                rows.append({"id": d.name, "name": name, "size": out.stat().st_size,
+                             "mtime": int(out.stat().st_mtime), "url": f"/api/export/file/{d.name}"})
+            return self._json({"exports": rows})
+
+        if path.startswith("/api/audiofile/"):
+            rest = path[len("/api/audiofile/"):]
+            item_id, _, clip = rest.partition("/")
+            item = catalog.get(item_id)
+            clip = urllib.parse.unquote(clip)
+            if not item or not clip:
+                return self._json({"error": "audio not found"}, 404)
+            data = extract.audio_wav(item, clip)
+            return self._send(200, data, "audio/wav", cache="max-age=86400")
+
+        if path.startswith("/api/audio/"):
+            item = catalog.get(path[len("/api/audio/"):])
+            if not item:
+                return self._json({"error": "audio asset not found"}, 404)
+            return self._json(extract.audio_info(item))
+
+        if path == "/api/demo":
+            return self._json(build_demo())
+
+        if path == "/api/projects":
+            return self._json({"projects": project.list_projects()})
+
+        if path.startswith("/api/project/"):
+            name = urllib.parse.unquote(path[len("/api/project/"):])
+            data = project.load_project(name)
+            if data is None:
+                return self._json({"error": "not found"}, 404)
+            return self._json(data)
+
+        return self._json({"error": "unknown api"}, 404)
+
+    def _api_post(self, path: str, q: dict):
+        if path == "/api/config":
+            body = self._read_json_body()
+            with STATE_LOCK:
+                cfg = STATE["config"] or config.load_config()
+            if "game_dir" in body:
+                gd = body["game_dir"]
+                if gd and not config.validate_game_dir(gd):
+                    return self._json({"error": "无效的游戏目录（找不到 Arknights_Data/StreamingAssets/AB/Windows）"}, 400)
+                cfg["game_dir"] = gd
+            if "settings" in body and isinstance(body["settings"], dict):
+                cfg.setdefault("settings", {}).update(body["settings"])
+            config.save_config(cfg)
+            with STATE_LOCK:
+                STATE["config"] = cfg
+            if body.get("reindex") and cfg.get("game_dir"):
+                rebuild_catalog(cfg["game_dir"])
+            return self._json(state_payload())
+
+        if path == "/api/reindex":
+            with STATE_LOCK:
+                cfg = STATE["config"] or config.load_config()
+            gd = cfg.get("game_dir", "")
+            if not config.validate_game_dir(gd):
+                return self._json({"error": "游戏目录未设置或无效"}, 400)
+            rebuild_catalog(gd)
+            return self._json(state_payload())
+
+        if path == "/api/rename":
+            body = self._read_json_body()
+            cat = str(body.get("cat") or "").strip()
+            logical = str(body.get("logical") or "").strip()
+            name = str(body.get("name") or "").strip()
+            if not cat or not logical:
+                return self._json({"error": "cat/logical required"}, 400)
+            catalog.set_override(cat, logical, name)
+            with STATE_LOCK:
+                cfg = STATE["config"] or config.load_config()
+            gd = cfg.get("game_dir", "")
+            item = None
+            if config.validate_game_dir(gd):
+                data = catalog.load(force=True, game_dir=gd)
+                with STATE_LOCK:
+                    STATE["catalog"] = data
+                item = next((i for i in data.get("items") or [] if i["cat"] == cat and i["logical"] == logical), None)
+            return self._json({"ok": True, "item": item})
+
+        if path == "/api/import-ir":
+            body = self._read_json_body()
+            with STATE_LOCK:
+                cat = STATE["catalog"] or {}
+                nm = STATE["names"] or {}
+            raw = body.get("data", body)
+            name = str(body.get("name") or "").strip() or ("插件导入-" + time.strftime("%m%d-%H%M"))
+            try:
+                result = importer.convert(raw, cat, nm, project_name=name)
+            except Exception as e:
+                return self._json({"error": f"导入失败：{e}"}, 400)
+            saved_info = {}
+            if body.get("save", True):
+                try:
+                    saved = project.save_project(name, result["project"])
+                    result["project"]["name"] = saved["name"]
+                    name = saved["name"]
+                    saved_info = {"saved": True, "mtime": saved["mtime"]}
+                except Exception as e:
+                    saved_info = {"saved": False, "saveError": str(e)}
+            return self._json({"ok": True, "name": name, **saved_info, **result})
+
+        if path == "/api/export/begin":
+            body = self._read_json_body()
+            export_id = uuid.uuid4().hex[:12]
+            d = config.EXPORTS_DIR / export_id
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "project.json").write_text(
+                json.dumps(body.get("project") or {}, ensure_ascii=False), encoding="utf-8")
+            (d / "settings.json").write_text(
+                json.dumps(body.get("settings") or {}, ensure_ascii=False), encoding="utf-8")
+            return self._json({"id": export_id, "dir": str(d)})
+
+        if path.startswith("/api/export/finish/"):
+            export_id = path[len("/api/export/finish/"):]
+            if not EXPORT_ID_RE.match(export_id):
+                return self._json({"error": "bad export id"}, 400)
+            d = config.EXPORTS_DIR / export_id
+            video = d / "video.mp4"
+            audio = d / "audio.wav"
+            if not video.exists() or video.stat().st_size <= 0:
+                return self._json({"error": "视频数据缺失，请重新导出"}, 400)
+            out = d / "output.mp4"
+            if audio.exists() and audio.stat().st_size > 44:
+                ok, err = exporter.mux(video, audio, out)
+                if not ok:
+                    return self._json({"error": "ffmpeg 合并失败：" + err}, 500)
+            else:
+                shutil.copyfile(video, out)
+            info = exporter.probe_video(out)
+            return self._json({"ok": True, "url": f"/api/export/file/{export_id}",
+                               "file": str(out), "size": out.stat().st_size, **info})
+
+        if path == "/api/rebuild-names":
+            nm = names.load_names(force=True)
+            with STATE_LOCK:
+                STATE["names"] = nm
+            return self._json(state_payload())
+
+        if path.startswith("/api/project/"):
+            name = urllib.parse.unquote(path[len("/api/project/"):])
+            body = self._read_json_body()
+            result = project.save_project(name, body)
+            return self._json({"ok": True, **result})
+
+        if path.startswith("/api/project-delete/"):
+            name = urllib.parse.unquote(path[len("/api/project-delete/"):])
+            return self._json({"ok": project.delete_project(name)})
+
+        return self._json({"error": "unknown api"}, 404)
+
+
+def main():
+    port = int(os.environ.get("ARKSTORY_PORT", "8737"))
+    init_state()
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"\n  ArkStory editor running:  http://127.0.0.1:{port}\n")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArkStory · 明日方舟剧情还原编辑器</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">ArkStory<span>剧情还原编辑器</span></div>
+    <div class="toolbar">
+      <button id="btn-preview" class="primary">▶ 预览</button>
+      <button id="btn-new">新建</button>
+      <button id="btn-save">另存/改名</button>
+      <button id="btn-open">切换/打开</button>
+      <button id="btn-import">导入工程</button>
+      <button id="btn-undo" title="撤销上一步操作 (Ctrl+Z)">撤销</button>
+      <button id="btn-redo" title="恢复下一步操作 (Ctrl+Y)">恢复</button>
+      <button id="btn-mode">普通模式</button>
+      <button id="btn-liveedit">边预览边编辑</button>
+      <button id="btn-export">导出 MP4</button>
+      <button id="btn-help">帮助</button>
+      <button id="btn-settings">设置</button>
+      <span id="status" class="status"></span>
+    </div>
+  </header>
+
+  <main id="main">
+    <aside id="library">
+      <div class="lib-head">
+        <div id="lib-tabs" class="tabs"></div>
+        <input id="lib-search" type="search" placeholder="搜索素材（中文 / 英文名）" autocomplete="off">
+      </div>
+      <div id="lib-body" class="lib-body"></div>
+    </aside>
+
+    <section id="center">
+      <div id="stage-wrap">
+        <canvas id="stage" width="1920" height="1080"></canvas>
+        <div id="inline-dialog" class="inline-caption hidden">
+          <div id="inline-name" class="inline-name" contenteditable="true" data-placeholder="人名（可留空）" spellcheck="false"></div>
+          <div class="inline-text-col">
+            <div id="inline-prefix" class="inline-prefix hidden"></div>
+            <div id="inline-text" class="inline-text" contenteditable="true" data-placeholder="点击输入正文；留空运行时不显示" spellcheck="false"></div>
+          </div>
+          <div id="inline-tools" class="inline-tools">
+            <label><input type="checkbox" id="inline-continue"> 接续上一步</label>
+            <span id="inline-rich" class="hint"></span>
+            <button id="inline-clear-rich" class="small">清除富文本</button>
+          </div>
+        </div>
+        <div id="inline-location" class="inline-location hidden">
+          <div id="inline-loc-title" class="inline-loc-line inline-loc-title" contenteditable="true" data-placeholder="地点（上行，如：罗德岛）" spellcheck="false"></div>
+          <div id="inline-loc-subtitle" class="inline-loc-line inline-loc-subtitle" contenteditable="true" data-placeholder="副标题（下行，如：本舰·临时隔音室）" spellcheck="false"></div>
+        </div>
+        <div id="stage-badge" class="stage-badge hidden">预览中</div>
+      </div>
+      <div id="stage-toolbar">
+        <span id="play-hint" class="hint">选中素材后点击即可放置；每一步对应游戏里的一次点击</span>
+        <span class="stage-nav hidden" id="stage-nav">
+          <button id="btn-play-prev" class="small">‹ 上一步</button>
+          <button id="btn-play-next" class="small primary">▶ 播放下一步</button>
+          <button id="btn-replay" class="small">↻ 重播本步</button>
+        </span>
+        <span id="step-counter" class="step-counter"></span>
+      </div>
+      <div id="timeline">
+        <div id="timeline-head">
+          <span>步骤时间轴</span>
+          <div class="tl-actions">
+            <button id="btn-add-step" class="small primary">＋ 新步骤</button>
+            <button id="btn-batch-del" class="small">批量删除…</button>
+            <button id="btn-del-step" class="small">删除本步</button>
+            <button id="btn-dup-step" class="small">复制本步</button>
+          </div>
+        </div>
+        <div id="timeline-body" class="timeline-body"></div>
+      </div>
+    </section>
+
+    <aside id="inspector">
+      <div class="insp-head">属性</div>
+      <div id="insp-body" class="insp-body"></div>
+    </aside>
+  </main>
+</div>
+<div id="modal-root"></div>
+<script src="/vendor/mp4-muxer.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

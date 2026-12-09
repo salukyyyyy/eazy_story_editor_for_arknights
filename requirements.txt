@@ -1,0 +1,10 @@
+# ArkStory 运行依赖
+# 安装：py -3 -m pip install -r requirements.txt
+
+UnityPy>=1.25,<2        # 解析游戏 AssetBundle
+Pillow>=10              # 贴图解码 / 缩略图
+lz4>=4                  # LZ4AK（伪装成 LZHAM 的自定义压缩）解压
+
+# 可选：无边框桌面窗口版（启动窗口版.bat）。
+# 未安装时会自动回退到 Edge/Chrome 应用窗口或默认浏览器，功能不受影响。
+pywebview>=5

@@ -1,0 +1,1779 @@
+{
+"aboutfuture": {
+"candidates": [
+"m_avg_aboutfuture"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_aboutfuture.ab"
+},
+"act15": {
+"candidates": [
+"m_sys_act15"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_sys_act15.ab"
+},
+"act16": {
+"candidates": [
+"m_sys_act16"
+],
+"container": "audio/sound_beta_2/music/act16d5d0/m_sys_act16.ab"
+},
+"act17": {
+"candidates": [
+"m_sys_act17"
+],
+"container": "audio/sound_beta_2/music/act17d0d0/m_sys_act17.ab"
+},
+"act17side": {
+"candidates": [
+"m_sys_act17side"
+],
+"container": "audio/sound_beta_2/music/act17side/m_sys_act17side.ab"
+},
+"act18d0d0": {
+"candidates": [
+"m_sys_act18d0d0"
+],
+"container": "audio/sound_beta_2/music/act18d0d0/m_sys_act18d0d0.ab"
+},
+"act18d3d0": {
+"candidates": [
+"m_sys_act18d3d0"
+],
+"container": "audio/sound_beta_2/music/act18d3d0/m_sys_act18d3d0.ab"
+},
+"act19side": {
+"candidates": [
+"m_sys_act19side"
+],
+"container": "audio/sound_beta_2/music/act19side/m_sys_act19side.ab"
+},
+"act19side_01": {
+"candidates": [
+"m_bat_act19side_01"
+],
+"container": "audio/sound_beta_2/music/act19side/m_bat_act19side_01.ab"
+},
+"act21side": {
+"candidates": [
+"m_sys_act21side"
+],
+"container": "audio/sound_beta_2/music/act21side/m_sys_act21side.ab"
+},
+"act21side_01": {
+"candidates": [
+"m_bat_act21side_01"
+],
+"container": "audio/sound_beta_2/music/act21side/m_bat_act21side_01.ab"
+},
+"act25side": {
+"candidates": [
+"m_sys_act25side"
+],
+"container": "audio/sound_beta_2/music/act25side/m_sys_act25side.ab"
+},
+"act25side_01": {
+"candidates": [
+"m_bat_act25side_01"
+],
+"container": "audio/sound_beta_2/music/act25side/m_bat_act25side_01.ab"
+},
+"alive": {
+"candidates": [
+"m_sys_alive"
+],
+"container": "audio/sound_beta_2/music/obt/m_sys_alive.ab"
+},
+"amiyaevolution": {
+"candidates": [
+"m_avg_amiyaevolution_animationintro",
+"m_avg_amiyaevolution_autoloop"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_avg_amiyaevolution_animationintro.ab"
+},
+"arturiaperforming": {
+"candidates": [
+"m_avg_arturiaperforming"
+],
+"container": "audio/sound_beta_2/music/act29side/m_avg_arturiaperforming.ab"
+},
+"awakening": {
+"candidates": [
+"m_bat_awakening"
+],
+"container": "audio/sound_beta_2/music/act16d5d0/m_bat_awakening.ab"
+},
+"babel": {
+"candidates": [
+"m_dia_babel"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_dia_babel.ab"
+},
+"bar": {
+"candidates": [
+"m_avg_longmenbar"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_avg_longmenbar.ab"
+},
+"bat_ausband": {
+"candidates": [
+"m_bat_ausband"
+],
+"container": "audio/sound_beta_2/music/act12d0d0/m_bat_ausband.ab"
+},
+"bat_imfxingback": {
+"candidates": [
+"m_bat_imfxingback"
+],
+"container": "audio/sound_beta_2/music/act12d0d0/m_bat_imfxingback.ab"
+},
+"bat_ironguy": {
+"candidates": [
+"m_bat_ironguy"
+],
+"container": "audio/sound_beta_2/music/act12d0d0/m_bat_ironguy.ab"
+},
+"bat_patriot": {
+"candidates": [
+"m_bat_patriot"
+],
+"container": "audio/sound_beta_2/music/act9d2d0/m_bat_patriot.ab"
+},
+"bat_patriotextra": {
+"candidates": [
+"m_bat_patriotextra"
+],
+"container": "audio/sound_beta_2/music/act9d2d1/m_bat_patriotextra.ab"
+},
+"batmeeting": {
+"candidates": [
+"m_avg_batmeeting"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_batmeeting.ab"
+},
+"bbrain": {
+"candidates": [
+"m_bat_bbrain"
+],
+"container": "audio/sound_beta_2/music/act19side/m_bat_bbrain.ab"
+},
+"blkswb": {
+"candidates": [
+"m_bat_blkswb"
+],
+"container": "audio/sound_beta_2/music/act14side/m_bat_blkswb.ab"
+},
+"calamity": {
+"candidates": [
+"m_dia_calamity"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_dia_calamity.ab"
+},
+"calm": {
+"candidates": [
+"m_avg_calm"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_calm.ab"
+},
+"chasing": {
+"candidates": [
+"m_bat_chasing"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_bat_chasing.ab"
+},
+"chenandwei": {
+"candidates": [
+"m_avg_chenandwei"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_avg_chenandwei.ab"
+},
+"cherimp": {
+"candidates": [
+"m_bat_qiechengimp"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_qiechengimp.ab"
+},
+"chernobog": {
+"candidates": [
+"m_bat_chernobog"
+],
+"container": "audio/sound_beta_2/music/act9d2d0/m_bat_chernobog.ab"
+},
+"chernormal": {
+"candidates": [
+"m_bat_qiecheng"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_qiecheng.ab"
+},
+"chill": {
+"candidates": [
+"m_avg_chill"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_chill.ab"
+},
+"church": {
+"candidates": [
+"m_bat_church"
+],
+"container": "audio/sound_beta_2/music/act18d3d0/m_bat_church.ab"
+},
+"comedy": {
+"candidates": [
+"m_avg_comedy"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_comedy.ab"
+},
+"corrosion": {
+"candidates": [
+"m_bat_corrosion"
+],
+"container": "audio/sound_beta_2/music/act13d5d0/m_bat_corrosion.ab"
+},
+"counterstrike": {
+"candidates": [
+"m_avg_counterstrike"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_counterstrike.ab"
+},
+"crzjdg": {
+"candidates": [
+"m_bat_crzjdg"
+],
+"container": "audio/sound_beta_2/music/act39side/m_bat_crzjdg.ab"
+},
+"darkalley": {
+"candidates": [
+"m_avg_longmendarkalley"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_avg_longmendarkalley.ab"
+},
+"darkness01": {
+"candidates": [
+"m_dia_darkness01"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_dia_darkness01.ab"
+},
+"darkness02": {
+"candidates": [
+"m_dia_darkness01",
+"m_dia_darkness02"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_dia_darkness01.ab"
+},
+"darkness_03": {
+"candidates": [
+"m_avg_darkness_03"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_darkness_03.ab"
+},
+"ddd": {
+"candidates": [
+"m_sys_ddd"
+],
+"container": "audio/sound_beta_2/music/obt/m_sys_ddd.ab"
+},
+"decisivebattle": {
+"candidates": [
+"m_avg_decisivebattle"
+],
+"container": "audio/sound_beta_2/music/act25side/m_avg_decisivebattle.ab"
+},
+"desolate": {
+"candidates": [
+"m_avg_desolate"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_desolate.ab"
+},
+"dignified": {
+"candidates": [
+"m_avg_dignified"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_dignified.ab"
+},
+"distressed": {
+"candidates": [
+"m_avg_distressed"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_distressed.ab"
+},
+"dontmaketrouble": {
+"candidates": [
+"m_sys_dontmaketrouble"
+],
+"container": "audio/sound_beta_2/music/act12d0d0/m_sys_dontmaketrouble.ab"
+},
+"doubledragons": {
+"candidates": [
+"m_avg_doubledragons"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_avg_doubledragons.ab"
+},
+"drift": {
+"candidates": [
+"m_avg_drift"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_drift.ab"
+},
+"duskdragon": {
+"candidates": [
+"m_bat_duskdragon"
+],
+"container": "audio/sound_beta_2/music/act16d5d0/m_bat_duskdragon.ab"
+},
+"eblana": {
+"candidates": [
+"m_avg_act22side"
+],
+"container": "audio/sound_beta_2/music/act22side/m_avg_act22side.ab"
+},
+"ekg": {
+"candidates": [
+"dialog",
+"d_avg_ekg"
+],
+"container": "audio/sound_beta_2/dialog.ab"
+},
+"emperor": {
+"candidates": [
+"m_sys_emperor"
+],
+"container": "audio/sound_beta_2/music/obt/m_sys_emperor.ab"
+},
+"empty": {
+"candidates": [
+"btl_snd_3",
+"empty"
+],
+"container": "audio/sound_beta_2/btl_snd_3.ab"
+},
+"epic": {
+"candidates": [
+"m_bat_epic"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_epic.ab"
+},
+"escape": {
+"candidates": [
+"m_dia_escape"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_dia_escape.ab"
+},
+"escapebattle": {
+"candidates": [
+"m_bat_escapebattle"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_escapebattle.ab"
+},
+"exciting": {
+"candidates": [
+"m_avg_exciting02"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_exciting02.ab"
+},
+"exterminate": {
+"candidates": [
+"m_bat_exterminate"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_bat_exterminate.ab"
+},
+"eyjafjalladream": {
+"candidates": [
+"m_avg_eyjafjalladream"
+],
+"container": "audio/sound_beta_2/music/act27side/m_avg_eyjafjalladream.ab"
+},
+"faceoff": {
+"candidates": [
+"m_avg_faceoff"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_faceoff.ab"
+},
+"farce": {
+"candidates": [
+"m_dia_farce"
+],
+"container": "audio/sound_beta_2/music/a001/m_dia_farce.ab"
+},
+"farce_n": {
+"candidates": [
+"m_avg_farce_n"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_farce_n.ab"
+},
+"fesedm": {
+"candidates": [
+"m_bat_fesedm"
+],
+"container": "audio/sound_beta_2/music/obt/m_bat_fesedm.ab"
+},
+"fesmetal": {
+"candidates": [
+"m_bat_fesmetal"
+],
+"container": "audio/sound_beta_2/music/obt/m_bat_fesmetal.ab"
+},
+"fesready": {
+"candidates": [
+"m_sys_fesready"
+],
+"container": "audio/sound_beta_2/music/obt/m_sys_fesready.ab"
+},
+"fightback": {
+"candidates": [
+"m_avg_fightback"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_fightback.ab"
+},
+"finalrush": {
+"candidates": [
+"m_avg_finalrush"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_finalrush.ab"
+},
+"flame": {
+"candidates": [
+"m_avg_flame"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_flame.ab"
+},
+"formal": {
+"candidates": [
+"m_avg_formal"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_formal.ab"
+},
+"friend": {
+"candidates": [
+"m_sys_friend"
+],
+"container": "audio/sound_beta_2/music/act11d0d0/m_sys_friend.ab"
+},
+"frontline": {
+"candidates": [
+"m_avg_frontline"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_frontline.ab"
+},
+"frostnova": {
+"candidates": [
+"m_bat_frostnova"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_frostnova.ab"
+},
+"frostnovadie": {
+"candidates": [
+"m_avg_frostnovadie"
+],
+"container": "audio/sound_beta_2/music/static/m_avg/m_avg_frostnovadie.ab"
+},
+"frostnovaevolution": {
+"candidates": [
+"m_bat_frostnovaevolution"
+],
+"container": "audio/sound_beta_2/music/static/m_bat/m_bat_frostnovaevolution.ab"
+},
+"gardener": {
+"candidates": [
+"m_avg_cledub_sad"
+],
+"container": "audio/sound_beta_2/music/act26side/m_avg_cledub_sad.ab"
+},
+"ghosthunter": {
+"candidates": [
+"m_avg_ghosthunter"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_ghosthunter.ab"
+},
+"ghosthunter01": {
+"candidates": [
+"m_bat_ghosthunter01"
+],
+"container": "audio/sound_beta_2/music/act22d0d0/m_bat_ghosthunter01.ab"
+},
+"ghosthunter02": {
+"candidates": [
+"m_bat_ghosthunter02"
+],
+"container": "audio/sound_beta_2/music/act22d0d0/m_bat_ghosthunter02.ab"
+},
+"gorgeousdebut": {
+"candidates": [
+"m_bat_gorgeousdebut"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_bat_gorgeousdebut.ab"
+},
+"higherdimensionalspaces": {
+"candidates": [
+"m_avg_higherdimensionalspaces"
+],
+"container": "audio/sound_beta_2/music/act29side/m_avg_higherdimensionalspaces.ab"
+},
+"holiday": {
+"candidates": [
+"m_avg_holiday"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_holiday.ab"
+},
+"hope_g2": {
+"candidates": [
+"m_avg_hope_g2"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_hope_g2.ab"
+},
+"humanity_g2": {
+"candidates": [
+"m_avg_humanity_g2"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_humanity_g2.ab"
+},
+"indust": {
+"candidates": [
+"m_bat_indust"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_indust.ab"
+},
+"industv2": {
+"candidates": [
+"m_bat_industv2"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_bat_industv2.ab"
+},
+"jealous": {
+"candidates": [
+"m_avg_jealous"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_avg_jealous.ab"
+},
+"kaltsitteam": {
+"candidates": [
+"m_bat_kaltsitteam"
+],
+"container": "audio/sound_beta_2/music/act9d2d0/m_bat_kaltsitteam.ab"
+},
+"katzdale": {
+"candidates": [
+"m_bat_katzdale"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_bat_katzdale.ab"
+},
+"kazimierz2_1": {
+"candidates": [
+"m_bat_kazimierz2_1"
+],
+"container": "audio/sound_beta_2/music/act13side/m_bat_kazimierz2_1.ab"
+},
+"kingmouse": {
+"candidates": [
+"m_bat_kingmouse"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_bat_kingmouse.ab"
+},
+"kjerag": {
+"candidates": [
+"m_sys_kjerag"
+],
+"container": "audio/sound_beta_2/music/act14side/m_sys_kjerag.ab"
+},
+"kjerag02": {
+"candidates": [
+"m_avg_kjerag"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_kjerag.ab"
+},
+"kjerag_n": {
+"candidates": [
+"m_bat_kjerag_n"
+],
+"container": "audio/sound_beta_2/music/act14side/m_bat_kjerag_n.ab"
+},
+"kjeragchanting": {
+"candidates": [
+"m_avg_kjeragchanting"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_kjeragchanting.ab"
+},
+"lab": {
+"candidates": [
+"m_sys_lab"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_sys_lab.ab"
+},
+"leithanien": {
+"candidates": [
+"m_sys_leithanien"
+],
+"container": "audio/sound_beta_2/music/act18side/m_sys_leithanien.ab"
+},
+"loading": {
+"candidates": [
+"m_sys_loading"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_sys_loading.ab"
+},
+"loneliness": {
+"candidates": [
+"m_avg_loneliness"
+],
+"container": "audio/sound_beta_2/music/static/m_avg/m_avg_loneliness.ab"
+},
+"longmenbat": {
+"candidates": [
+"m_bat_longmenbat"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_bat_longmenbat.ab"
+},
+"longmenbatimp": {
+"candidates": [
+"m_bat_longmenbatimp"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_bat_longmenbatimp.ab"
+},
+"longmenoffice": {
+"candidates": [
+"m_bat_longmenoffice"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_bat_longmenoffice.ab"
+},
+"lostmemory": {
+"candidates": [
+"m_bat_lostmemory"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_bat_lostmemory.ab"
+},
+"m_act1mainss_bat1": {
+"candidates": [
+"m_act1mainss_bat1"
+],
+"container": "audio/sound_beta_2/music/act1mainss/m_act1mainss_bat1.ab"
+},
+"m_act29side_bat2": {
+"candidates": [
+"m_act29side_bat2"
+],
+"container": "audio/sound_beta_2/music/act29side/m_act29side_bat2.ab"
+},
+"m_act29side_sys": {
+"candidates": [
+"m_act29side_sys"
+],
+"container": "audio/sound_beta_2/music/act29side/m_act29side_sys.ab"
+},
+"m_act31side_bat1": {
+"candidates": [
+"m_act31side_bat1"
+],
+"container": "audio/sound_beta_2/music/act31side/m_act31side_bat1.ab"
+},
+"m_act31side_bat2": {
+"candidates": [
+"m_act31side_bat2"
+],
+"container": "audio/sound_beta_2/music/act31side/m_act31side_bat2.ab"
+},
+"m_act42side_bat2": {
+"candidates": [
+"m_act42side_bat2"
+],
+"container": "audio/sound_beta_2/music/act42side/m_act42side_bat2.ab"
+},
+"m_act42side_sys": {
+"candidates": [
+"m_act42side_sys"
+],
+"container": "audio/sound_beta_2/music/act42side/m_act42side_sys.ab"
+},
+"m_avg1_act54side": {
+"candidates": [
+"m_avg1_act54side"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg1_act54side.ab"
+},
+"m_avg2_act54side": {
+"candidates": [
+"m_avg2_act54side"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg2_act54side.ab"
+},
+"m_avg3_act54side": {
+"candidates": [
+"m_avg3_act54side"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg3_act54side.ab"
+},
+"m_avg_act15mini_1": {
+"candidates": [
+"m_avg_act15mini_1"
+],
+"container": "audio/sound_beta_2/music/act15mini/m_avg_act15mini_1.ab"
+},
+"m_avg_banshee": {
+"candidates": [
+"m_avg_banshee"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_banshee.ab"
+},
+"m_avg_barcarolle": {
+"candidates": [
+"m_avg_barcarolle"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_barcarolle.ab"
+},
+"m_avg_chasing": {
+"candidates": [
+"m_avg_chasing",
+"m_bat_chasing"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_chasing.ab"
+},
+"m_avg_cityvibefull": {
+"candidates": [
+"m_avg_cityvibefull"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_cityvibefull.ab"
+},
+"m_avg_creepy": {
+"candidates": [
+"m_avg_creepy"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_creepy.ab"
+},
+"m_avg_dailylifeofbaizao": {
+"candidates": [
+"m_avg_dailylifeofbaizao"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_dailylifeofbaizao.ab"
+},
+"m_avg_dailylifeofsargon": {
+"candidates": [
+"m_avg_dailylifeofsargon"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_dailylifeofsargon.ab"
+},
+"m_avg_darkduel": {
+"candidates": [
+"m_avg_darkduel"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_darkduel.ab"
+},
+"m_avg_death": {
+"candidates": [
+"m_avg_death"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_death.ab"
+},
+"m_avg_destiny": {
+"candidates": [
+"m_avg_destiny"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_destiny.ab"
+},
+"m_avg_dreamrite": {
+"candidates": [
+"m_avg_dreamrite"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_dreamrite.ab"
+},
+"m_avg_elegance": {
+"candidates": [
+"m_avg_elegance"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_elegance.ab"
+},
+"m_avg_endingfareware": {
+"candidates": [
+"m_avg_endingfareware"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_endingfareware.ab"
+},
+"m_avg_epic": {
+"candidates": [
+"m_avg_epic",
+"m_bat_epic"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_epic.ab"
+},
+"m_avg_goldenrulesymphony": {
+"candidates": [
+"m_avg_goldenrulesymphony"
+],
+"container": "audio/sound_beta_2/music/act29side/m_avg_goldenrulesymphony.ab"
+},
+"m_avg_grandpilgrimage": {
+"candidates": [
+"m_avg_grandpilgrimage"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_grandpilgrimage.ab"
+},
+"m_avg_mechdeath": {
+"candidates": [
+"m_avg_mechdeath"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_mechdeath.ab"
+},
+"m_avg_nasty": {
+"candidates": [
+"m_avg_nasty"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_nasty.ab"
+},
+"m_avg_opening": {
+"candidates": [
+"m_avg_opening"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_opening.ab"
+},
+"m_avg_pirate": {
+"candidates": [
+"m_avg_pirate"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_pirate.ab"
+},
+"m_avg_playful": {
+"candidates": [
+"m_avg_playful"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_playful.ab"
+},
+"m_avg_prts": {
+"candidates": [
+"m_avg_prts"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_prts.ab"
+},
+"m_avg_regainhope": {
+"candidates": [
+"m_avg_regainhope"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_regainhope.ab"
+},
+"m_avg_rglk1secretevent": {
+"candidates": [
+"m_avg_rglk1secretevent"
+],
+"container": "audio/sound_beta_2/music/rogue_1/m_avg_rglk1secretevent.ab"
+},
+"m_avg_riversnow": {
+"candidates": [
+"m_avg_riversnow"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_riversnow.ab"
+},
+"m_avg_ursusdaily": {
+"candidates": [
+"m_avg_ursusdaily"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_ursusdaily.ab"
+},
+"m_avg_ursusspecial": {
+"candidates": [
+"m_avg_ursusspecial"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_ursusspecial.ab"
+},
+"m_avg_yumennormal": {
+"candidates": [
+"m_avg_yumennormal"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_yumennormal.ab"
+},
+"m_bat1_act15main": {
+"candidates": [
+"m_bat1_act15main"
+],
+"container": "audio/sound_beta_2/music/act15main/m_bat1_act15main.ab"
+},
+"m_bat1_act54side": {
+"candidates": [
+"m_bat1_act54side"
+],
+"container": "audio/sound_beta_2/music/act54side/m_bat1_act54side.ab"
+},
+"m_bat2_act4mainss": {
+"candidates": [
+"m_bat2_act4mainss"
+],
+"container": "audio/sound_beta_2/music/act4mainss/m_bat2_act4mainss.ab"
+},
+"m_bat_abyssalhunters": {
+"candidates": [
+"m_bat_abyssalhunters"
+],
+"container": "audio/sound_beta_2/music/act18d3d0/m_bat_abyssalhunters.ab"
+},
+"m_bat_act16side_01": {
+"candidates": [
+"m_bat_act16side_01"
+],
+"container": "audio/sound_beta_2/music/act16side/m_bat_act16side_01.ab"
+},
+"m_bat_act17side_01": {
+"candidates": [
+"m_bat_act17side_01"
+],
+"container": "audio/sound_beta_2/music/act17side/m_bat_act17side_01.ab"
+},
+"m_bat_act17side_02": {
+"candidates": [
+"m_bat_act17side_02"
+],
+"container": "audio/sound_beta_2/music/act17side/m_bat_act17side_02.ab"
+},
+"m_bat_act17side_03": {
+"candidates": [
+"m_bat_act17side_03"
+],
+"container": "audio/sound_beta_2/music/act17side/m_bat_act17side_03.ab"
+},
+"m_bat_act23side_01": {
+"candidates": [
+"m_bat_act23side_01"
+],
+"container": "audio/sound_beta_2/music/act23side/m_bat_act23side_01.ab"
+},
+"m_bat_act23side_02": {
+"candidates": [
+"m_bat_act23side_02"
+],
+"container": "audio/sound_beta_2/music/act23side/m_bat_act23side_02.ab"
+},
+"m_bat_act26side": {
+"candidates": [
+"m_bat_act26side"
+],
+"container": "audio/sound_beta_2/music/act26side/m_bat_act26side.ab"
+},
+"m_bat_act37d0d0_01": {
+"candidates": [
+"m_bat_act37d0d0_01"
+],
+"container": "audio/sound_beta_2/music/act37d0d0/m_bat_act37d0d0_01.ab"
+},
+"m_bat_act37d0d0_02": {
+"candidates": [
+"m_bat_act37d0d0_02"
+],
+"container": "audio/sound_beta_2/music/act37d0d0/m_bat_act37d0d0_02.ab"
+},
+"m_bat_act38side": {
+"candidates": [
+"m_bat_act38side"
+],
+"container": "audio/sound_beta_2/music/act38side/m_bat_act38side.ab"
+},
+"m_bat_act43d0_1": {
+"candidates": [
+"m_bat_act43d0_1"
+],
+"container": "audio/sound_beta_2/music/act43d0/m_bat_act43d0_1.ab"
+},
+"m_bat_act51side": {
+"candidates": [
+"m_bat_act51side"
+],
+"container": "audio/sound_beta_2/music/avg/m_bat_act51side.ab"
+},
+"m_bat_act52side": {
+"candidates": [
+"m_bat_act52side"
+],
+"container": "audio/sound_beta_2/music/act52side/m_bat_act52side.ab"
+},
+"m_bat_bitw1": {
+"candidates": [
+"m_bat_bitw1"
+],
+"container": "audio/sound_beta_2/music/act15side/m_bat_bitw1.ab"
+},
+"m_bat_bitw2": {
+"candidates": [
+"m_bat_bitw2"
+],
+"container": "audio/sound_beta_2/music/act15side/m_bat_bitw2.ab"
+},
+"m_bat_deadspirit": {
+"candidates": [
+"m_bat_deadspirit"
+],
+"container": "audio/sound_beta_2/music/act1mainss/m_bat_deadspirit.ab"
+},
+"m_bat_epic": {
+"candidates": [
+"m_bat_epic"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_epic.ab"
+},
+"m_bat_essenceofevolution": {
+"candidates": [
+"m_bat_essenceofevolution"
+],
+"container": "audio/sound_beta_2/music/act17d0d0/m_bat_essenceofevolution.ab"
+},
+"m_bat_game02": {
+"candidates": [
+"m_bat_game02"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_bat_game02.ab"
+},
+"m_bat_imprisonment": {
+"candidates": [
+"m_bat_imprisonment"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_bat_imprisonment.ab"
+},
+"m_bat_jakiller": {
+"candidates": [
+"m_bat_jakiller"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_bat_jakiller.ab"
+},
+"m_bat_kjerag_h": {
+"candidates": [
+"m_bat_kjerag_h"
+],
+"container": "audio/sound_beta_2/music/act14side/m_bat_kjerag_h.ab"
+},
+"m_bat_martyr": {
+"candidates": [
+"m_bat_martyr"
+],
+"container": "audio/sound_beta_2/music/act16side/m_bat_martyr.ab"
+},
+"m_bat_mptxs": {
+"candidates": [
+"m_bat_mptxs"
+],
+"container": "audio/sound_beta_2/music/act15main/m_bat_mptxs.ab"
+},
+"m_bat_nanzhi": {
+"candidates": [
+"m_bat_nanzhi"
+],
+"container": "audio/sound_beta_2/music/act31side/m_bat_nanzhi.ab"
+},
+"m_bat_pope_p1": {
+"candidates": [
+"m_bat_pope_p1"
+],
+"container": "audio/sound_beta_2/music/act42side/m_bat_pope_p1.ab"
+},
+"m_bat_pope_p2": {
+"candidates": [
+"m_bat_pope_p2"
+],
+"container": "audio/sound_beta_2/music/act42side/m_bat_pope_p2.ab"
+},
+"m_bat_pppdth": {
+"candidates": [
+"m_bat_pppdth"
+],
+"container": "audio/sound_beta_2/music/act54side/m_bat_pppdth.ab"
+},
+"m_bat_prisonbreak": {
+"candidates": [
+"m_bat_prisonbreak"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_bat_prisonbreak.ab"
+},
+"m_bat_rglk1normal1": {
+"candidates": [
+"m_bat_rglk1normal1"
+],
+"container": "audio/sound_beta_2/music/rogue_1/m_bat_rglk1normal1.ab"
+},
+"m_bat_rglk1normal2": {
+"candidates": [
+"m_bat_rglk1normal2"
+],
+"container": "audio/sound_beta_2/music/rogue_1/m_bat_rglk1normal2.ab"
+},
+"m_bat_rouge5boss3": {
+"candidates": [
+"m_bat_rouge5boss3"
+],
+"container": "audio/sound_beta_2/music/rogue_5/m_bat_rouge5boss3.ab"
+},
+"m_bat_sanguinarch": {
+"candidates": [
+"m_bat_sanguinarch"
+],
+"container": "audio/sound_beta_2/music/act43d0/m_bat_sanguinarch.ab"
+},
+"m_bat_sfsui": {
+"candidates": [
+"m_bat_sfsui"
+],
+"container": "audio/sound_beta_2/music/act15side/m_bat_sfsui.ab"
+},
+"m_bat_theresa": {
+"candidates": [
+"m_bat_theresa"
+],
+"container": "audio/sound_beta_2/music/act1mainss/m_bat_theresa.ab"
+},
+"m_bat_walkinthedust": {
+"candidates": [
+"m_bat_walkinthedust"
+],
+"container": "audio/sound_beta_2/music/act18d0d0/m_bat_walkinthedust.ab"
+},
+"m_bat_wang": {
+"candidates": [
+"m_bat_wang"
+],
+"container": "audio/sound_beta_2/music/act40side/m_bat_wang.ab"
+},
+"m_bat_wdslm": {
+"candidates": [
+"m_bat_wdslm"
+],
+"container": "audio/sound_beta_2/music/act37d0d0/m_bat_wdslm.ab"
+},
+"m_bat_ymmons": {
+"candidates": [
+"m_bat_ymmons"
+],
+"container": "audio/sound_beta_2/music/act23side/m_bat_ymmons.ab"
+},
+"m_dia_street": {
+"candidates": [
+"m_dia_street"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_dia_street.ab"
+},
+"m_sys3_avemujica": {
+"candidates": [
+"m_sys3_avemujica"
+],
+"container": "audio/sound_beta_2/music/avemujica/m_sys3_avemujica.ab"
+},
+"m_sys_act01": {
+"candidates": [
+"m_sys_act01"
+],
+"container": "audio/sound_beta_2/music/act13d2d0/m_sys_act01.ab"
+},
+"m_sys_act14mini": {
+"candidates": [
+"m_sys_act14mini"
+],
+"container": "audio/sound_beta_2/music/act14mini/m_sys_act14mini.ab"
+},
+"m_sys_act15main": {
+"candidates": [
+"m_sys_act15main"
+],
+"container": "audio/sound_beta_2/music/act15main/m_sys_act15main.ab"
+},
+"m_sys_act16side": {
+"candidates": [
+"m_sys_act16side"
+],
+"container": "audio/sound_beta_2/music/act16side/m_sys_act16side.ab"
+},
+"m_sys_act18d3d0": {
+"candidates": [
+"m_sys_act18d3d0"
+],
+"container": "audio/sound_beta_2/music/act18d3d0/m_sys_act18d3d0.ab"
+},
+"m_sys_act18mini": {
+"candidates": [
+"m_sys_act18mini"
+],
+"container": "audio/sound_beta_2/music/act18mini/m_sys_act18mini.ab"
+},
+"m_sys_act1mainss": {
+"candidates": [
+"m_sys_act1mainss"
+],
+"container": "audio/sound_beta_2/music/act1mainss/m_sys_act1mainss.ab"
+},
+"m_sys_act20mini": {
+"candidates": [
+"m_sys_act20mini"
+],
+"container": "audio/sound_beta_2/music/act20mini/m_sys_act20mini.ab"
+},
+"m_sys_act22side": {
+"candidates": [
+"m_sys_act22side"
+],
+"container": "audio/sound_beta_2/music/act22side/m_sys_act22side.ab"
+},
+"m_sys_act23side": {
+"candidates": [
+"m_sys_act23side"
+],
+"container": "audio/sound_beta_2/music/act23side/m_sys_act23side.ab"
+},
+"m_sys_act26side": {
+"candidates": [
+"m_sys_act26side"
+],
+"container": "audio/sound_beta_2/music/act26side/m_sys_act26side.ab"
+},
+"m_sys_act38side": {
+"candidates": [
+"m_sys_act38side"
+],
+"container": "audio/sound_beta_2/music/act38side/m_sys_act38side.ab"
+},
+"m_sys_act40side": {
+"candidates": [
+"m_sys_act40side"
+],
+"container": "audio/sound_beta_2/music/act40side/m_sys_act40side.ab"
+},
+"m_sys_act43side": {
+"candidates": [
+"m_sys_act43side",
+"m_bat_act43side"
+],
+"container": "audio/sound_beta_2/music/act43side/m_sys_act43side.ab"
+},
+"m_sys_act49side": {
+"candidates": [
+"m_sys_act49side"
+],
+"container": "audio/sound_beta_2/music/act49side/m_sys_act49side.ab"
+},
+"m_sys_act4mainss": {
+"candidates": [
+"m_sys_act4mainss"
+],
+"container": "audio/sound_beta_2/music/act4mainss/m_sys_act4mainss.ab"
+},
+"m_sys_act51sideinstrumental": {
+"candidates": [
+"m_sys_act51sideinstrumental"
+],
+"container": "audio/sound_beta_2/music/avg/m_sys_act51sideinstrumental.ab"
+},
+"m_sys_bitw": {
+"candidates": [
+"m_sys_bitw"
+],
+"container": "audio/sound_beta_2/music/act15side/m_sys_bitw.ab"
+},
+"m_sys_rglk1phantomcastle": {
+"candidates": [
+"m_sys_rglk1phantomcastle"
+],
+"container": "audio/sound_beta_2/music/rogue_1/m_sys_rglk1phantomcastle.ab"
+},
+"m_sys_rglk1secretstage": {
+"candidates": [
+"m_sys_rglk1secretstage"
+],
+"container": "audio/sound_beta_2/music/rogue_1/m_sys_rglk1secretstage.ab"
+},
+"m_sys_science": {
+"candidates": [
+"m_sys_science"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_sys_science.ab"
+},
+"manfri_01": {
+"candidates": [
+"m_bat_manfri_01"
+],
+"container": "audio/sound_beta_2/music/act27d0d0/m_bat_manfri_01.ab"
+},
+"marketplace": {
+"candidates": [
+"m_avg_longmenmarketplace"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_avg_longmenmarketplace.ab"
+},
+"memory": {
+"candidates": [
+"m_avg_memory"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_memory.ab"
+},
+"mhr_bat_monsterhunter2boss": {
+"candidates": [
+"m_bat_monsterhunter2boss"
+],
+"container": "audio/sound_beta_2/music/act50side/m_bat_monsterhunter2boss.ab"
+},
+"mhr_sys_monsterhunter2": {
+"candidates": [
+"m_sys_monsterhunter2"
+],
+"container": "audio/sound_beta_2/music/act50side/m_sys_monsterhunter2.ab"
+},
+"midautumn": {
+"candidates": [
+"m_sys_midautumn20"
+],
+"container": ""
+},
+"minos_folk": {
+"candidates": [
+"m_avg_minos_folk"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_minos_folk.ab"
+},
+"minos_lyresolo": {
+"candidates": [
+"m_avg_minos_lyresolo"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_minos_lyresolo.ab"
+},
+"minos_wardance": {
+"candidates": [
+"m_avg_minos_wardance"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_minos_wardance.ab"
+},
+"mist": {
+"candidates": [
+"m_dia_mist"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_dia_mist.ab"
+},
+"mist_n": {
+"candidates": [
+"m_avg_mist_n"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_mist_n.ab"
+},
+"monastery_sad": {
+"candidates": [
+"m_avg_monastery_nomal"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_monastery_nomal.ab"
+},
+"mudrock": {
+"candidates": [
+"m_bat_mudrock"
+],
+"container": "audio/sound_beta_2/music/act11d0d0/m_bat_mudrock.ab"
+},
+"mutate": {
+"candidates": [
+"m_bat_mutate"
+],
+"container": "audio/sound_beta_2/music/act17d0d0/m_bat_mutate.ab"
+},
+"ncrmcr": {
+"candidates": [
+"m_bat_ncrmcr"
+],
+"container": "audio/sound_beta_2/music/act22side/m_bat_ncrmcr.ab"
+},
+"nervous": {
+"candidates": [
+"m_avg_nervous"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_nervous.ab"
+},
+"newhope01": {
+"candidates": [
+"m_dia_newhope01"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_dia_newhope01.ab"
+},
+"newhope02": {
+"candidates": [
+"m_dia_newhope02"
+],
+"container": "audio/sound_beta_2/music/beta3_181101/m_dia_newhope02.ab"
+},
+"nightoflongmen": {
+"candidates": [
+"m_dia_nightoflongmen"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_dia_nightoflongmen.ab"
+},
+"normal": {
+"candidates": [
+"m_avg_normal"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_normal.ab"
+},
+"normal01": {
+"candidates": [
+"m_bat_normal01"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_normal01.ab"
+},
+"normal02": {
+"candidates": [
+"m_bat_normal02"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_normal02.ab"
+},
+"normal03": {
+"candidates": [
+"m_bat_normal03"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_normal03.ab"
+},
+"normalbattle": {
+"candidates": [
+"m_bat_normalbattle"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_bat_normalbattle.ab"
+},
+"ouat": {
+"candidates": [
+"m_avg_ouat"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_ouat.ab"
+},
+"path": {
+"candidates": [
+"m_dia_path"
+],
+"container": "audio/sound_beta_2/music/a001/m_dia_path.ab"
+},
+"path_n": {
+"candidates": [
+"m_avg_path_n"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_path_n.ab"
+},
+"patriot": {
+"candidates": [
+"m_avg_patriot"
+],
+"container": "audio/sound_beta_2/music/act9d2d0/m_avg_patriot.ab"
+},
+"penguinlogistics": {
+"candidates": [
+"m_sys_penguinlogistics"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_sys_penguinlogistics.ab"
+},
+"plot": {
+"candidates": [
+"m_avg_plot"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_plot.ab"
+},
+"ponder": {
+"candidates": [
+"m_avg_ponder"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_avg_ponder.ab"
+},
+"prisonbreak": {
+"candidates": [
+"m_bat_prisonbreak"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_bat_prisonbreak.ab"
+},
+"prommelody": {
+"candidates": [
+"d_avg_prommelody_throughdoor"
+],
+"container": "audio/sound_beta_2/music/avg/d_avg_prommelody_throughdoor.ab"
+},
+"putrid": {
+"candidates": [
+"m_bat_putrid"
+],
+"container": "audio/sound_beta_2/music/act13d5d0/m_bat_putrid.ab"
+},
+"reawakening": {
+"candidates": [
+"m_avg_reawakening"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_reawakening.ab"
+},
+"reawakeningpiano": {
+"candidates": [
+"m_avg_reawakeningpiano"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_reawakeningpiano.ab"
+},
+"rebel": {
+"candidates": [
+"m_bat_rebel"
+],
+"container": "audio/sound_beta_2/music/act11d0d0/m_bat_rebel.ab"
+},
+"relax": {
+"candidates": [
+"m_avg_relax"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_relax.ab"
+},
+"resurrection": {
+"candidates": [
+"m_avg_resurrection"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_resurrection.ab"
+},
+"returntomist_01": {
+"candidates": [
+"m_bat_returntomist_01"
+],
+"container": "audio/sound_beta_2/music/act32d3d0/m_bat_returntomist_01.ab"
+},
+"returntomist_02": {
+"candidates": [
+"m_bat_returntomist_02"
+],
+"container": "audio/sound_beta_2/music/act32d3d0/m_bat_returntomist_02.ab"
+},
+"rglk0suspective": {
+"candidates": [
+"m_sys_rglk0suspective"
+],
+"container": "audio/sound_beta_2/music/act12d6d0/m_sys_rglk0suspective.ab"
+},
+"rimbillitondaily": {
+"candidates": [
+"m_avg_rimbillitondaily"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_rimbillitondaily.ab"
+},
+"rosmontisteam": {
+"candidates": [
+"m_bat_rosmontisteam"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_bat_rosmontisteam.ab"
+},
+"sacrifice": {
+"candidates": [
+"m_bat_sacrifice"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_bat_sacrifice.ab"
+},
+"saferoom": {
+"candidates": [
+"m_avg_saferoom"
+],
+"container": "audio/sound_beta_2/music/act28side/m_avg_saferoom.ab"
+},
+"satellitescty": {
+"candidates": [
+"m_avg_satellitescty"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_satellitescty.ab"
+},
+"seize": {
+"candidates": [
+"m_bat_seize"
+],
+"container": "audio/sound_beta_2/music/act17d0d0/m_bat_seize.ab"
+},
+"shatterpoint": {
+"candidates": [
+"m_avg_shatterpoint"
+],
+"container": "audio/sound_beta_2/music/act27d0d0/m_avg_shatterpoint.ab"
+},
+"shatterpoint_01": {
+"candidates": [
+"m_bat_shatterpoint_01"
+],
+"container": "audio/sound_beta_2/music/act27d0d0/m_bat_shatterpoint_01.ab"
+},
+"shatterpoint_02": {
+"candidates": [
+"m_bat_shatterpoint_02"
+],
+"container": "audio/sound_beta_2/music/act27d0d0/m_bat_shatterpoint_02.ab"
+},
+"siestacity": {
+"candidates": [
+"m_avg_siestacity"
+],
+"container": "audio/sound_beta_2/music/act27side/m_avg_siestacity.ab"
+},
+"sjoyasorrow": {
+"candidates": [
+"m_avg_sjoyasorrow"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_sjoyasorrow.ab"
+},
+"skydome": {
+"candidates": [
+"m_avg_skydome"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_skydome.ab"
+},
+"skydome2": {
+"candidates": [
+"m_avg_skydome2"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_skydome2.ab"
+},
+"snowmonster": {
+"candidates": [
+"m_bat_snowmonster"
+],
+"container": "audio/sound_beta_2/music/static/m_bat/m_bat_snowmonster.ab"
+},
+"sound_beta_2/music/act15side/m_sys_bitw": {
+"candidates": [
+"m_sys_bitw"
+],
+"container": "audio/sound_beta_2/music/act15side/m_sys_bitw.ab"
+},
+"speedoflight": {
+"candidates": [
+"m_avg_speedoflight"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_avg_speedoflight.ab"
+},
+"stmkgt_02": {
+"candidates": [
+"m_bat_stmkgt_02"
+],
+"container": "audio/sound_beta_2/music/act32d3d0/m_bat_stmkgt_02.ab"
+},
+"storyendjp": {
+"candidates": [
+"m_avg_storyendjp"
+],
+"container": "audio/sound_beta_2/music/act5d0/m_avg_storyendjp.ab"
+},
+"stranger": {
+"candidates": [
+"m_bat_stranger"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_bat_stranger.ab"
+},
+"suifamilybond": {
+"candidates": [
+"m_avg_suifamilybond"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_suifamilybond.ab"
+},
+"suilaststrick": {
+"candidates": [
+"m_avg_suilaststrick"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_suilaststrick.ab"
+},
+"suspenseful": {
+"candidates": [
+"m_avg_suspenseful"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_avg_suspenseful.ab"
+},
+"sys_friend": {
+"candidates": [
+"m_sys_friend"
+],
+"container": ""
+},
+"sys_w": {
+"candidates": [
+"m_sys_w"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_sys_w.ab"
+},
+"taoyuan": {
+"candidates": [
+"m_bat_taoyuan"
+],
+"container": "audio/sound_beta_2/music/act16d5d0/m_bat_taoyuan.ab"
+},
+"tara": {
+"candidates": [
+"m_avg_tara"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_tara.ab"
+},
+"tech": {
+"candidates": [
+"m_sys_tech"
+],
+"container": "audio/sound_beta_2/music/beta2_180603/m_sys_tech.ab"
+},
+"tense": {
+"candidates": [
+"m_avg_tense"
+],
+"container": "audio/sound_beta_2/music/act15d0d0/m_avg_tense.ab"
+},
+"thedeathofwitchking_cello": {
+"candidates": [
+"m_avg_thedeathofwitchking_cello"
+],
+"container": "audio/sound_beta_2/music/act29side/m_avg_thedeathofwitchking_cello.ab"
+},
+"towerfierce": {
+"candidates": [
+"m_avg_towerfierce"
+],
+"container": "audio/sound_beta_2/music/act14d0d0/m_avg_towerfierce.ab"
+},
+"tremont": {
+"candidates": [
+"m_avg_tremont"
+],
+"container": "audio/sound_beta_2/music/act25side/m_avg_tremont.ab"
+},
+"victorianormal": {
+"candidates": [
+"m_avg_victorianormal"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_victorianormal.ab"
+},
+"victory": {
+"candidates": [
+"m_bat_victory"
+],
+"container": "audio/sound_beta_2/music/beta1_180603/m_bat_victory.ab"
+},
+"volcano": {
+"candidates": [
+"m_bat_volcano"
+],
+"container": "audio/sound_beta_2/music/obt/m_bat_volcano.ab"
+},
+"w": {
+"candidates": [
+"m_avg_w"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_w.ab"
+},
+"wallemdtown": {
+"candidates": [
+"m_bat_wallemdtown"
+],
+"container": "audio/sound_beta_2/music/act11d0d0/m_bat_wallemdtown.ab"
+},
+"warchaos": {
+"candidates": [
+"m_bat_warchaos"
+],
+"container": "audio/sound_beta_2/music/act13d5d0/m_bat_warchaos.ab"
+},
+"warm": {
+"candidates": [
+"m_avg_warm"
+],
+"container": "audio/sound_beta_2/music/act9d0d0/m_avg_warm.ab"
+},
+"wasteland": {
+"candidates": [
+"m_avg_wasteland"
+],
+"container": "audio/sound_beta_2/music/act28side/m_avg_wasteland.ab"
+},
+"wheel": {
+"candidates": [
+"m_avg_wheel"
+],
+"container": "audio/sound_beta_2/music/avg/m_avg_wheel.ab"
+},
+"white_01": {
+"candidates": [
+"m_bat_white_01"
+],
+"container": "audio/sound_beta_2/music/act18side/m_bat_white_01.ab"
+},
+"white_02": {
+"candidates": [
+"m_bat_white_02"
+],
+"container": "audio/sound_beta_2/music/act18side/m_bat_white_02.ab"
+}
+}

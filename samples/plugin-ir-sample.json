@@ -1,0 +1,21 @@
+{
+  "irVersion": 1,
+  "source": "annotations",
+  "ops": [
+    {"op": "stage.background", "id": "71_g10_bottomruins", "fadeMs": 300},
+    {"op": "audio.bgm", "key": "aboutfuture", "fadeMs": 500},
+    {"op": "actor.enter", "slot": 1, "portraitId": "avg_003_kalts_1", "expr": "平静", "fadeMs": 200},
+    {"op": "actor.enter", "slot": 0, "portraitId": "avgnew_112_siege_1", "expr": "微笑", "fadeMs": 200},
+    {"op": "camera.shake", "amplitude": 18, "durationMs": 350},
+    {"op": "text.say", "speaker": "凯尔希", "text": "通讯接通。这里是凯尔希，汇报现场情况。"},
+    {"op": "stage.interlude", "channel": 1, "portraitId": "avg_003_kalts_1", "sizeW": 260, "sizeH": 440, "offsetX": 390, "offsetY": 20, "alpha": 0.94, "fadeMs": 650},
+    {"op": "actor.focus", "slots": [], "dimOthers": true},
+    {"op": "text.say", "speaker": "凯尔希", "text": "远程通讯的画中画窗口会在这一步展开。"},
+    {"op": "screen.fade", "direction": "out", "color": "#000000", "durationMs": 400},
+    {"op": "stage.background", "id": "71_g1_impermanence_street", "fadeMs": 400},
+    {"op": "stage.interlude", "channel": 1, "clear": true, "fadeMs": 420},
+    {"op": "actor.exit", "slot": 0, "fadeMs": 200},
+    {"op": "text.narrate", "text": "通讯挂断后，现场恢复了安静。"},
+    {"op": "text.say", "speaker": "凯尔希", "text": "最后再补一句测试台词。"}
+  ]
+}
