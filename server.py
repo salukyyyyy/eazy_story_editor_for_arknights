@@ -4,6 +4,7 @@ import mimetypes
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -729,6 +730,23 @@ class Handler(BaseHTTPRequestHandler):
                     saved_info = {"saved": False, "saveError": str(e)}
             return self._json({"ok": True, "name": name, **saved_info, **result})
 
+        if path.startswith("/api/export/play/") or path.startswith("/api/export/reveal/"):
+            want_play = path.startswith("/api/export/play/")
+            export_id = path.rsplit("/", 1)[-1]
+            if not EXPORT_ID_RE.match(export_id):
+                return self._json({"error": "bad export id"}, 400)
+            out = config.EXPORTS_DIR / export_id / "output.mp4"
+            if not out.exists():
+                return self._json({"error": "导出文件不存在（可能已被清理）"}, 404)
+            try:
+                if want_play:
+                    os.startfile(str(out))  # noqa: S606
+                else:
+                    subprocess.Popen(f'explorer /select,"{out}"')
+            except Exception as e:
+                return self._json({"error": f"打开失败：{e}"}, 500)
+            return self._json({"ok": True, "file": str(out)})
+
         if path == "/api/export/begin":
             body = self._read_json_body()
             export_id = uuid.uuid4().hex[:12]
@@ -757,7 +775,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 shutil.copyfile(video, out)
             info = exporter.probe_video(out)
-            return self._json({"ok": True, "url": f"/api/export/file/{export_id}",
+            return self._json({"ok": True, "id": export_id, "url": f"/api/export/file/{export_id}",
                                "file": str(out), "size": out.stat().st_size, **info})
 
         if path == "/api/rebuild-names":

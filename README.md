@@ -214,6 +214,8 @@ py -3 -m pip install -r requirements.txt
 
 ---
 
+> 导出文件默认保存在 `<项目目录>\cache\exports\<导出 id>\output.mp4`；导出完成后弹窗里可「▶ 播放 MP4」「打开所在文件夹」「下载 MP4」。
+
 ## 快捷键
 
 | 快捷键 | 作用 |

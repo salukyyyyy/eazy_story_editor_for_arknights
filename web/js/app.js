@@ -1072,7 +1072,29 @@ function openExportModal() {
       });
       if (status) status.textContent = "导出完成";
       if (bar) bar.style.width = "100%";
-      if (result) result.innerHTML = `<a class="btn-link" href="${out.url}" target="_blank" download>下载 / 打开 MP4</a> <span class="hint">${(out.size / 1024 / 1024).toFixed(1)} MB · ${(out.duration || 0).toFixed(1)}s · ${out.width}×${out.height}@${out.fps}</span>`;
+      if (result) {
+        result.innerHTML = `
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+            <button class="small primary" id="ex-play">▶ 播放 MP4</button>
+            <button class="small" id="ex-folder">打开所在文件夹</button>
+            <a class="btn-link" href="${out.url}">下载 MP4</a>
+            <span class="hint">${(out.size / 1024 / 1024).toFixed(1)} MB · ${(out.duration || 0).toFixed(1)}s · ${out.width}×${out.height}@${out.fps}</span>
+          </div>
+          <div class="hint">文件位置：${esc(out.file || "")}</div>`;
+        const exportId = out.id || String(out.url || "").split("/").pop();
+        const playBtn = result.querySelector("#ex-play");
+        const folderBtn = result.querySelector("#ex-folder");
+        if (playBtn) {
+          playBtn.onclick = () => postJSON(`/api/export/play/${exportId}`, {})
+            .then(() => setStatus("已用系统默认播放器打开 MP4"))
+            .catch((e) => setStatus("打开失败：" + e.message));
+        }
+        if (folderBtn) {
+          folderBtn.onclick = () => postJSON(`/api/export/reveal/${exportId}`, {})
+            .then(() => setStatus("已在资源管理器打开导出文件所在位置"))
+            .catch((e) => setStatus("打开失败：" + e.message));
+        }
+      }
       setStatus("MP4 导出完成：" + out.url);
       renderAll();
     } catch (e) {
