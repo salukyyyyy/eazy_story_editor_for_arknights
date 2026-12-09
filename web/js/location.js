@@ -243,30 +243,31 @@ function strokeDiamond(ctx, cx, cy, size, scale, rotateDeg, color, lineWidth) {
   ctx.restore();
 }
 
-function drawNeedle(ctx, cx, cy, scaleY, opacity) {
+function drawNeedle(ctx, cx, cy, scaleY, opacity, k) {
   if (opacity <= 0.001) return;
+  const s = Math.max(0.0001, k || 1);
   ctx.save();
   ctx.globalAlpha *= opacity;
   ctx.translate(cx, cy);
   ctx.scale(1, scaleY);
   ctx.shadowColor = "rgba(0,0,0,0.3)";
-  ctx.shadowBlur = 2;
-  ctx.shadowOffsetY = 1;
+  ctx.shadowBlur = 2 * s;
+  ctx.shadowOffsetY = 1 * s;
   // Upper half: hollow triangle with a white outline.
   ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(7.6, 0);
-  ctx.lineTo(-7.6, 0);
+  ctx.moveTo(0, -18 * s);
+  ctx.lineTo(7.6 * s, 0);
+  ctx.lineTo(-7.6 * s, 0);
   ctx.closePath();
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.4 * s;
   ctx.lineJoin = "miter";
   ctx.stroke();
   // Lower half: solid white triangle.
   ctx.beginPath();
-  ctx.moveTo(0, 18);
-  ctx.lineTo(8.8, 0);
-  ctx.lineTo(-8.8, 0);
+  ctx.moveTo(0, 18 * s);
+  ctx.lineTo(8.8 * s, 0);
+  ctx.lineTo(-8.8 * s, 0);
   ctx.closePath();
   ctx.fillStyle = "#ffffff";
   ctx.fill();
@@ -398,7 +399,7 @@ export function drawLocationBanner(ctx, W, H, loc, elapsedMs) {
   if (frame.coreNeedleOpacity * coreAlpha > 0.001) {
     ctx.save();
     ctx.globalAlpha *= coreAlpha;
-    drawNeedle(ctx, cx, cy, frame.coreNeedleScaleY, frame.coreNeedleOpacity);
+    drawNeedle(ctx, cx, cy, frame.coreNeedleScaleY, frame.coreNeedleOpacity, k);
     ctx.restore();
   }
 
