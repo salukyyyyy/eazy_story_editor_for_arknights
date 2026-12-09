@@ -1253,6 +1253,32 @@ function portraitEditor(step, p, idx) {
     xRow.appendChild(xHint);
     wrap.appendChild(xRow);
   }
+  const dimRow = document.createElement("div");
+  dimRow.className = "row";
+  dimRow.innerHTML = `<label>明暗</label>`;
+  const dimSel = document.createElement("select");
+  const dimOpts = [["auto", "自动（按默认规则）"], ["bright", "亮色（不压暗）"], ["dim", "暗色（压暗）"]];
+  const curDim = p.dim === true ? "dim" : p.dim === false ? "bright" : "auto";
+  for (const [v, label] of dimOpts) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = label;
+    if (curDim === v) o.selected = true;
+    dimSel.appendChild(o);
+  }
+  dimSel.onchange = () => {
+    if (dimSel.value === "dim") p.dim = true;
+    else if (dimSel.value === "bright") p.dim = false;
+    else delete p.dim;
+    UI.stage();
+  };
+  dimRow.appendChild(dimSel);
+  const dimHint = document.createElement("span");
+  dimHint.className = "hint";
+  dimHint.textContent = "自动：第一人称/旁白全暗，普通发言只亮说话者";
+  dimRow.appendChild(dimHint);
+  wrap.appendChild(dimRow);
+
   const flip = document.createElement("label");
   flip.style.cssText = "font-size:12px;color:#9aa3b5;display:flex;gap:4px;align-items:center";
   flip.innerHTML = `<input type="checkbox" ${p.flip ? "checked" : ""} style="width:auto"> 镜像`;

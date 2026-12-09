@@ -462,11 +462,26 @@ export class Stage {
       if (!g) continue;
       const anim =
         this.previewAnimFor("pt:" + p.key) || (elapsed !== null ? sampleAnim(p.anim, elapsed) : null);
-      // upstream dims non-focus sprites with brightness(0.5), not opacity
-      const focusDim = hasExplicitFocus
-        ? (dimOthers && !focusSet.has(p.key))
-        : (dimOthers && speaker && speaker.key !== p.key);
-      const dim = focusDim || !!(step.interlude && step.interlude.dimOthers);
+      // 默认压暗规则（可按立绘单独覆盖）：
+      //  - 通讯/特写等预设显式要求时：全部压暗
+      //  - 有显式聚焦（focusSlots）时：非聚焦压暗
+      //  - 第一人称发言：主舞台全部压暗
+      //  - 旁白 / 无说话者在场：主舞台全部压暗
+      //  - 普通发言：除说话者外全部压暗
+      let autoDim;
+      if (step.interlude && step.interlude.dimOthers) {
+        autoDim = true;
+      } else if (hasExplicitFocus) {
+        autoDim = dimOthers && !focusSet.has(p.key);
+      } else if (step.dialog && step.dialog.firstPerson) {
+        autoDim = true;
+      } else if (!speaker) {
+        autoDim = true;
+      } else {
+        autoDim = speaker.key !== p.key;
+      }
+      // 手动覆盖：p.dim === true 强制暗色，false 强制亮色，未设置则跟随默认
+      const dim = p.dim === true ? true : p.dim === false ? false : autoDim;
       let alpha = p.alpha != null ? p.alpha : 1;
       if (anim) alpha *= anim.alpha ?? 1;
       const item = findItem(p.assetId);
