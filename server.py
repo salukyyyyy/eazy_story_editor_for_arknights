@@ -542,6 +542,16 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "unknown api"}, 404)
 
     def _api_post(self, path: str, q: dict):
+        if path == "/api/clientlog":
+            body = self._read_json_body()
+            try:
+                line = json.dumps(body, ensure_ascii=False)
+                with open(config.CACHE_DIR / "clientlog.txt", "a", encoding="utf-8") as f:
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n")
+            except Exception:
+                pass
+            return self._json({"ok": True})
+
         if path == "/api/config":
             body = self._read_json_body()
             with STATE_LOCK:

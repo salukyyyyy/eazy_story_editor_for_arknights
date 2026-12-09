@@ -89,5 +89,26 @@
 <div id="modal-root"></div>
 <script src="/vendor/mp4-muxer.min.js"></script>
 <script type="module" src="/js/app.js"></script>
+<script>
+/* 诊断：把当前页面的资源版本与编辑层状态记到 cache/clientlog.txt，便于排查缓存导致的显示问题 */
+window.addEventListener("load", function () {
+  try {
+    var t = document.getElementById("inline-text");
+    var c = document.getElementById("stage");
+    var r = c.getBoundingClientRect();
+    var info = {
+      href: location.href,
+      dpr: window.devicePixelRatio || 1,
+      sheets: Array.prototype.map.call(document.styleSheets, function (s) { return s.href; }),
+      textClass: t ? Array.prototype.slice.call(t.classList) : null,
+      textColor: t ? getComputedStyle(t).color : null,
+      textFill: t ? getComputedStyle(t).webkitTextFillColor : null,
+      canvas: { cw: c.width, ch: c.height, cssw: Math.round(r.width), cssh: Math.round(r.height) },
+      ua: navigator.userAgent
+    };
+    fetch("/api/clientlog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(info) });
+  } catch (e) { /* ignore */ }
+});
+</script>
 </body>
 </html>

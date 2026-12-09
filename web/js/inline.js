@@ -23,6 +23,17 @@ export function hideInlineDialog() {
   hide();
 }
 
+function setOverlayHidden(el, hidden) {
+  el.classList.toggle("transparent", hidden);
+  // 内联兜底：画布才是编辑态的可见文字层，覆盖层绝不能把文字画出来。
+  // 浏览器/WebView 缓存了旧 app.css 时，class 规则可能不生效，这里直接写内联样式。
+  el.style.color = hidden ? "transparent" : "";
+  el.style.textShadow = hidden ? "none" : "";
+  try {
+    el.style.setProperty("-webkit-text-fill-color", hidden ? "transparent" : "");
+  } catch (e) { /* ignore */ }
+}
+
 export function renderInlineDialog() {
   if (!root) initInlineDialog();
   const step = curStep();
@@ -49,19 +60,19 @@ export function renderInlineDialog() {
   // When the step hides the dialogue at runtime, the canvas draws nothing,
   // so keep the editor text visible instead of transparent.
   const hiddenRuntime = !!step.hideDialog;
-  nameEl.classList.toggle("transparent", !!name.trim() && !hiddenRuntime);
+  setOverlayHidden(nameEl, !!name.trim() && !hiddenRuntime);
 
   const prefix = step.dialog.continuePrev ? prefixOf(S.stepIndex) : "";
   prefixEl.textContent = prefix;
   prefixEl.classList.toggle("hidden", !prefix);
-  prefixEl.classList.toggle("transparent", !!prefix && !hiddenRuntime);
+  setOverlayHidden(prefixEl, !!prefix && !hiddenRuntime);
 
   const own = step.dialog.text || "";
   if (document.activeElement !== textEl) {
     renderRichInto(textEl, own, step.dialog.rich || [], (stageEl.clientWidth || 1920) / 1920);
   }
   textEl.classList.toggle("empty", !own.trim());
-  textEl.classList.toggle("transparent", !!own.trim() && !hiddenRuntime);
+  setOverlayHidden(textEl, !!own.trim() && !hiddenRuntime);
 
   contEl.checked = !!step.dialog.continuePrev;
   contEl.disabled = S.stepIndex === 0;
@@ -125,7 +136,7 @@ export function initInlineDialog() {
       step.dialog.name = raw;
     }
     nameEl.classList.toggle("empty", !step.dialog.name.trim());
-    nameEl.classList.toggle("transparent", !!step.dialog.name.trim() && !step.hideDialog);
+    setOverlayHidden(nameEl, !!step.dialog.name.trim() && !step.hideDialog);
     UI.stage();
     if (UI.textChanged) UI.textChanged();
   });
@@ -190,7 +201,7 @@ function commitText() {
   step.dialog.rich = adjustRanges(old, own, step.dialog.rich || []);
   step.dialog.text = own;
   textEl.classList.toggle("empty", !own.trim());
-  textEl.classList.toggle("transparent", !!own.trim() && !step.hideDialog);
+  setOverlayHidden(textEl, !!own.trim() && !step.hideDialog);
   UI.stage();
   if (!composing) {
     renderRichInto(textEl, own, step.dialog.rich || [], (stageEl.clientWidth || 1920) / 1920);
