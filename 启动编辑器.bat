@@ -14,7 +14,7 @@ if exist "%~dp0python_path.txt" (
 )
 if defined PYEXE (
   start "ArkStory Server" /min "!PYEXE!" server.py
-  timeout /t 3 /nobreak >nul
+  ping -n 4 127.0.0.1 >nul
   start "" "http://127.0.0.1:8737/"
   exit /b 0
 )
@@ -22,14 +22,14 @@ if defined PYEXE (
 where py >nul 2>&1
 if not errorlevel 1 (
   start "ArkStory Server" /min py -3 server.py
-  timeout /t 3 /nobreak >nul
+  ping -n 4 127.0.0.1 >nul
   start "" "http://127.0.0.1:8737/"
   exit /b 0
 )
 where python >nul 2>&1
 if not errorlevel 1 (
   start "ArkStory Server" /min python server.py
-  timeout /t 3 /nobreak >nul
+  ping -n 4 127.0.0.1 >nul
   start "" "http://127.0.0.1:8737/"
   exit /b 0
 )
