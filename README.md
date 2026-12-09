@@ -1,4 +1,6 @@
-# ArkStory · 明日方舟剧情还原编辑器
+# eazy_story_editor_for_arknights · 明日方舟剧情还原编辑器
+
+> 项目 / 仓库名：`eazy_story_editor_for_arknights`（程序窗口与界面标题沿用短名 **ArkStory**，仅作显示用；与其它同名插件无关）
 
 本地运行的《明日方舟》PC 版**剧情演出编辑 / 还原 / 导出**工具。
 
@@ -8,8 +10,37 @@
 
 ---
 
+## 来源与致谢（重要）
+
+本项目的**演出语义、资源约定与多个渲染实现**大量参考并移植自
+**[TonyDG233 / ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer)** ——
+一个运行在 SillyTavern 里的零侵入《明日方舟》剧情播放器（AI 把纯文本编排成舞台 IR）。
+没有它就不存在本编辑器，特此致谢。
+
+从该仓库参考 / 移植的内容包括：
+
+| 本项目的部分 | 对应上游实现 |
+| --- | --- |
+| 插件工程导入格式与转换规则（`StageScript` / `ExportBundle` / 侧挂归档 `ark_stage_*.json`） | `src/core/ir/schema.ts`、`src/core/compile/from-annotations.ts`、`src/adapters/chat-sidecar-storage.ts` |
+| 演出预设语义（转场、立绘动作、镜头、音频包络、通讯窗等 50 项） | `src/core/compile/staging-presets.ts` |
+| 地点 / 时间报幕（四层菱形徽记、中心白点 → 风车 → 罗盘指针、入场/停留/错峰退场时间轴） | `src/ui/location-banner.ts` 及其 `style.css` |
+| 环境粒子与战斗/屏幕特效（雨雪、余烬、烟雾、浮尘、星光、斩击、火花、源石技艺、信号干扰等原型与分图层规则） | `src/ui/effects.ts` |
+| 立绘站位、槽位与四人（左/中/右/特写）布局约定、`focus` 压暗规则 | `src/ui/stage-layout.ts`、`src/ui/sprites.ts` |
+| 远程通讯画中画、单侧特写条、字幕/浮字的参数与动画节奏 | `src/ui/stage-extras.ts` |
+| 插件导入用的公开元数据映射表（`data/plugin_*.json`，不含素材本体） | 上游公开数据与文档 |
+
+> 上游为 **GPL-3.0-only**，因此本项目整体同样以 **[GPL-3.0](LICENSE)** 发布；
+> `data/` 下的映射表沿用上游元数据的 **CC BY-NC-SA 4.0**（非商业使用）。
+> 本项目的播放器/编辑器实现是独立的 Canvas2D 代码，并非直接运行上游脚本。
+
+上游仓库：**<https://github.com/TonyDG233/ST_Ark_StoryPlayer>**
+（SillyTavern 插件下载与使用说明见其 README；本编辑器只是它的「离线编辑 + 导出」配套工具，两者可同时使用，数据互不影响。）
+
+---
+
 ## 目录
 
+- [来源与致谢（重要）](#来源与致谢重要)
 - [功能概览](#功能概览)
 - [环境要求](#环境要求)
 - [安装](#安装)
@@ -63,8 +94,8 @@
 **方式 A：Git 克隆**
 
 ```bat
-git clone <仓库地址> arkstory
-cd arkstory
+git clone <仓库地址> eazy_story_editor_for_arknights
+cd eazy_story_editor_for_arknights
 py -3 -m pip install -r requirements.txt
 ```
 
@@ -268,7 +299,7 @@ config.example.json     配置示例
 
 ## 致谢
 
-- [TonyDG233/ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer)（GPL-3.0-only）：导入格式与语义、演出预设体系、地点报幕与粒子特效的时间轴/外观参考与移植。
+- **[TonyDG233/ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer)（GPL-3.0-only）**：本项目的直接来源 —— 导入格式与语义、演出预设体系、地点报幕、粒子/战斗特效、立绘布局等均参考/移植自该仓库，详见上方 [来源与致谢](#来源与致谢重要)。
 - [isHarryh/Ark-Unpacker](https://github.com/isHarryh/Ark-Unpacker)（BSD-3-Clause）：LZ4AK 解压算法。
 - [UnityPy](https://github.com/K0lb3/UnityPy)（MIT）：Unity 资源解析。
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer)（MIT）：浏览器端 MP4 封装。
@@ -288,6 +319,6 @@ config.example.json     配置示例
 
 ## 上传到 GitHub
 
-首次上传、更新、发布 Release 的逐步操作见：
+仓库名：`eazy_story_editor_for_arknights`。首次上传、更新、发布 Release 的逐步操作见：
 
 **[docs/上传到GitHub教程.md](docs/上传到GitHub教程.md)**

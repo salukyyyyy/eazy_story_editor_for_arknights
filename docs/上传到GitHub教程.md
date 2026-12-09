@@ -1,4 +1,4 @@
-# 把 ArkStory 上传到 GitHub：零基础逐步教程
+# 把 eazy_story_editor_for_arknights 上传到 GitHub：零基础逐步教程
 
 本教程面向**第一次用 GitHub** 的情况，按顺序照做即可完成：上传代码 → 验证 → 以后更新 → 发布 Release。
 
@@ -23,7 +23,7 @@
 ### 0.2 每次提交前的检查命令
 
 ```bat
-cd /d "C:\你的路径\arkstory"
+cd /d "C:\你的路径\eazy_story_editor_for_arknights"
 git status --porcelain
 ```
 
@@ -65,7 +65,7 @@ git --version
 1. 打开 <https://github.com>，点 **Sign up** 注册（邮箱 → 密码 → 用户名 → 验证邮件）。
 2. 登录后点右上角 **＋ → New repository**。
 3. 填写：
-   - **Repository name**：`ArkStory`（或 `arkstory-editor`）
+   - **Repository name**：`eazy_story_editor_for_arknights`
    - **Description**：`《明日方舟》剧情演出编辑 / 还原 / 导出工具（本地运行，不含游戏素材）`
    - **Public / Private**：按需选择
    - **Add a README file / .gitignore / license**：**全部不要勾选**（本地已经有这些文件，勾选会造成冲突）
@@ -96,7 +96,7 @@ git config --global --list
 ## 4. 初始化本地仓库并提交
 
 ```bat
-cd /d "C:\你的路径\arkstory"
+cd /d "C:\你的路径\eazy_story_editor_for_arknights"
 
 git init -b main
 
@@ -108,7 +108,7 @@ git status --porcelain
 确认清单里只有源码、`web/`、`data/`、`samples/`、`docs/`、README、LICENSE、`.gitignore` 等之后：
 
 ```bat
-git commit -m "初始提交：ArkStory 明日方舟剧情还原编辑器"
+git commit -m "初始提交：eazy_story_editor_for_arknights 明日方舟剧情还原编辑器"
 ```
 
 > 提交信息用中文、写清楚「改了什么、为什么」即可；以后每次提交同样处理。
@@ -122,7 +122,7 @@ git commit -m "初始提交：ArkStory 明日方舟剧情还原编辑器"
 把 `<你的用户名>` 换成 GitHub 用户名：
 
 ```bat
-git remote add origin https://github.com/<你的用户名>/ArkStory.git
+git remote add origin https://github.com/<你的用户名>/eazy_story_editor_for_arknights.git
 git remote -v
 ```
 
@@ -142,14 +142,14 @@ git push -u origin main
 ### 5.3 没有命令行也行：GitHub Desktop
 
 1. 下载安装 <https://desktop.github.com>，登录 GitHub。
-2. 菜单 **File → Add local repository…** → 选择 `arkstory` 文件夹。
+2. 菜单 **File → Add local repository…** → 选择 `eazy_story_editor_for_arknights` 文件夹。
 3. 左下角填提交信息 → **Commit to main** → 右上 **Publish repository**（取消勾选 “Keep this code private” 即公开）。
 
 ---
 
 ## 6. 验证上传结果
 
-浏览器打开 `https://github.com/<你的用户名>/ArkStory`，逐项检查：
+浏览器打开 `https://github.com/<你的用户名>/eazy_story_editor_for_arknights`，逐项检查：
 
 - [ ] 能看到 `README.md`（中文渲染正常）与 `LICENSE`
 - [ ] 能看到 `arkstory/`、`web/`、`data/`、`samples/`、`docs/`
@@ -159,8 +159,8 @@ git push -u origin main
 
 ```bat
 cd /d "%TEMP%"
-git clone https://github.com/<你的用户名>/ArkStory.git arkstory-check
-dir arkstory-check
+git clone https://github.com/<你的用户名>/eazy_story_editor_for_arknights.git eazy_story_editor_for_arknights-check
+dir eazy_story_editor_for_arknights-check
 ```
 
 克隆结果里同样不应出现 `cache/`、`projects/`、`config.json`。
@@ -172,7 +172,7 @@ dir arkstory-check
 改完代码后：
 
 ```bat
-cd /d "C:\你的路径\arkstory"
+cd /d "C:\你的路径\eazy_story_editor_for_arknights"
 git status --porcelain
 git add -A
 git commit -m "修复：地点报幕文字编辑后位置偏移"
@@ -201,9 +201,9 @@ git push origin v0.1.0
 3. 打一个**不含本机数据**的压缩包（PowerShell）：
 
 ```powershell
-$src = "C:\你的路径\arkstory"
-$tmp = Join-Path $env:TEMP "arkstory-release"
-$zip = Join-Path ([Environment]::GetFolderPath("Desktop")) "ArkStory-v0.1.0.zip"
+$src = "C:\你的路径\eazy_story_editor_for_arknights"
+$tmp = Join-Path $env:TEMP "eazy-story-release"
+$zip = Join-Path ([Environment]::GetFolderPath("Desktop")) "eazy_story_editor_for_arknights-v0.1.0.zip"
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 robocopy $src $tmp /E /XD cache projects __pycache__ .git /XF config.json python_path.txt | Out-Null
@@ -222,13 +222,13 @@ Compress-Archive -Path "$tmp\*" -DestinationPath $zip -Force
 | 报错 | 原因 | 处理 |
 | --- | --- | --- |
 | `could not read Username for 'https://github.com'` | 未登录或令牌失效 | 重新 `git push`，按 5.2 用浏览器登录或粘贴新的令牌 |
-| `remote origin already exists` | 已经加过远程 | `git remote set-url origin https://github.com/<用户名>/ArkStory.git` |
+| `remote origin already exists` | 已经加过远程 | `git remote set-url origin https://github.com/<用户名>/eazy_story_editor_for_arknights.git` |
 | `rejected ... non-fast-forward` | 远程有你本地没有的提交（常见于网页上改过 README） | `git pull --rebase origin main` 后再 `git push` |
 | `Support for password authentication was removed` | 用了账号密码 | 改用令牌（5.2 方式 B） |
 | `GH001: Large files detected` / 超过 100MB | 误把大文件提交了 | `git rm --cached <文件>`，`.gitignore` 加上该文件，重新提交；若已进历史，用 `git filter-repo` 清理或删库重建 |
 | `warning: LF will be replaced by CRLF` | 换行符差异 | 仓库已有 `.gitattributes`，警告可忽略 |
 | 推上去中文文件名乱码 | 编码不一致 | 执行 `git config --global core.quotepath false` 后再 `git status` 查看 |
-| `fatal: not a git repository` | 目录不对 | `cd` 到包含 `.git` 的 `arkstory` 目录再执行 |
+| `fatal: not a git repository` | 目录不对 | `cd` 到包含 `.git` 的 `eazy_story_editor_for_arknights` 目录再执行 |
 | 仓库里出现了 `cache/` | `.gitignore` 被覆盖或文件被强制添加 | 见 0.2 的 `git rm -r --cached` |
 
 ### 误传了敏感/侵权文件怎么办

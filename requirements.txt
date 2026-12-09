@@ -1,4 +1,4 @@
-# ArkStory 运行依赖
+# eazy_story_editor_for_arknights 运行依赖
 # 安装：py -3 -m pip install -r requirements.txt
 
 UnityPy>=1.25,<2        # 解析游戏 AssetBundle
