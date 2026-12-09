@@ -363,6 +363,11 @@ function bindButtons() {
   $("btn-help").onclick = openHelpModal;
   $("btn-settings").onclick = () => openSettings(false);
   $("btn-add-step").onclick = addStep;
+  $("btn-batch").onclick = () => openBatchModal((msg) => {
+    renderAll();
+    captureHistoryAndSave();
+    if (msg) setStatus(msg);
+  });
   $("btn-batch-del").onclick = openBatchDelete;
   $("btn-del-step").onclick = deleteStep;
   $("btn-dup-step").onclick = duplicateStep;

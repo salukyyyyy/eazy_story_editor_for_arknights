@@ -22,3 +22,21 @@ export async function postJSON(url, body) {
 
 export const thumbUrl = (id) => `/api/thumb/${id}`;
 export const fullUrl = (id) => `/api/full/${id}`;
+
+export async function uploadCustom(cat, file) {
+  const fd = new FormData();
+  fd.append("cat", cat);
+  fd.append("file", file, file.name);
+  const r = await fetch("/api/custom/upload", { method: "POST", body: fd });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "导入失败");
+  return data;
+}
+
+export async function deleteCustom(id) {
+  return postJSON("/api/custom/delete", { id });
+}
+
+export async function setCustomLength(id, length) {
+  try { return await postJSON("/api/custom/meta", { id, length }); } catch (e) { return null; }
+}

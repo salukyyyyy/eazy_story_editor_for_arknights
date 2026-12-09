@@ -4,6 +4,7 @@ import { cloneRichPresets, ensureProjectDefaults } from "./richtext.js";
 export const S = {
   state: null,
   catalog: [],
+  customItems: [],
   names: { operators: {}, skins: {}, chapters: {}, stories: {} },
   project: null,
   stepIndex: 0,

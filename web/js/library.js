@@ -1,5 +1,6 @@
 import { S, UI, itemsOf, operatorName, nextFreeSlot, uid, curStep } from "./state.js";
-import { thumbUrl, getJSON } from "./api.js";
+import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength } from "./api.js";
+import { showModal, closeModal } from "./modal.js";
 import { syncBgm, playSe, getAudioInfo } from "./audio.js";
 import { BASE_TEXT_STYLE } from "./richtext.js";
 
@@ -9,6 +10,7 @@ const TABS = [
   ["cg", "剧情CG/插图"],
   ["effect", "特效/转场"],
   ["audio", "音频"],
+  ["custom", "自定义"],
   ["richtext", "富文本"],
 ];
 
@@ -49,6 +51,7 @@ export function initLibrary() {
     S.libQuery = elSearch.value.trim().toLowerCase();
     renderLibrary();
   };
+  loadCustomAssets();
 }
 
 function renderTabs() {
@@ -81,6 +84,7 @@ export function renderLibrary() {
     else if (S.libTab === "cg") renderGrid(filtered(itemsOf("cg")), "cg");
     else if (S.libTab === "effect") renderEffects();
     else if (S.libTab === "audio") renderAudio();
+    else if (S.libTab === "custom") renderCustom();
     else if (S.libTab === "richtext") renderRichText();
   } catch (e) {
     elBody.innerHTML = `<div class="empty">加载失败：${e.message}</div>`;
@@ -441,6 +445,178 @@ function renderAudio() {
     seList.appendChild(btn);
   }
   elBody.appendChild(seList);
+}
+
+
+/* ---------------- 自定义素材（用户导入） ---------------- */
+
+export async function loadCustomAssets() {
+  try {
+    const data = await getJSON("/api/custom");
+    S.customItems = data.items || [];
+  } catch (e) {
+    S.customItems = S.customItems || [];
+  }
+  if (S.libTab === "custom") renderLibrary();
+}
+
+function applyCustomItem(item) {
+  const step = curStep();
+  if (!step) return;
+  if (item.cat === "background") {
+    step.bg = { id: item.id, display: item.display, logical: item.logical };
+  } else if (item.cat === "cg") {
+    step.cg = { id: item.id, display: item.display, logical: item.logical };
+  } else if (item.cat === "portrait") {
+    const p = {
+      key: uid("pt"),
+      assetId: item.id,
+      groupIndex: 0,
+      faceIndex: 0,
+      slot: nextFreeSlot(step),
+      x: 0,
+      y: 0,
+      scale: 1,
+      flip: false,
+      layer: step.portraits.length,
+    };
+    step.portraits.push(p);
+    if (!step.dialog.speaker) step.dialog.speaker = p.key;
+  } else if (item.cat === "bgm") {
+    step.audio.bgm = { id: item.id, display: item.display, logical: item.logical };
+    syncBgm(step.audio.bgm);
+  } else if (item.cat === "se") {
+    if (!Array.isArray(step.audio.se)) step.audio.se = [];
+    step.audio.se.push({
+      id: item.id, clip: item.clip || "main", display: item.display,
+      length: item.length || 0, loop: false,
+    });
+    step.audio.se = step.audio.se.slice(-15);
+  }
+  UI.status(`已加入自定义素材：${item.display}`);
+  UI.refresh();
+}
+
+function renderCustom() {
+  const items = filterCustom(S.customItems || []);
+  const head = document.createElement("div");
+  head.className = "lib-sub";
+  head.innerHTML = `<span>自定义素材 ${(S.customItems || []).length} 项</span><button class="small primary" id="cz-import">导入素材…</button>`;
+  elBody.appendChild(head);
+  head.querySelector("#cz-import").onclick = openCustomImport;
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "还没有自定义素材。点「导入素材…」选择种类并导入图片/音频。";
+    elBody.appendChild(empty);
+    return;
+  }
+  const groups = [["background", "背景"], ["cg", "CG/插图"], ["portrait", "剧情立绘"], ["bgm", "BGM"], ["se", "SE/语音"]];
+  for (const [cat, label] of groups) {
+    const list = items.filter((i) => i.cat === cat);
+    if (!list.length) continue;
+    const t = document.createElement("div");
+    t.className = "lib-sub";
+    t.innerHTML = `<span>${label}（${list.length}）</span><span>点击放到当前步</span>`;
+    elBody.appendChild(t);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    for (const item of list) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.title = item.name || item.display;
+      const isImg = cat === "background" || cat === "cg" || cat === "portrait";
+      card.innerHTML = `${isImg ? `<img loading="lazy" src="${thumbUrl(item.id)}" alt="">` : `<div class="cz-audio">♪</div>`}
+        <div class="cap">${escapeHtml(item.display)}</div>
+        <button class="cz-del" title="删除这个自定义素材">×</button>`;
+      card.onclick = () => applyCustomItem(item);
+      card.querySelector(".cz-del").onclick = async (e) => {
+        e.stopPropagation();
+        if (!window.confirm(`删除自定义素材「${item.display}」？`)) return;
+        try {
+          await deleteCustom(item.id);
+          await loadCustomAssets();
+          UI.status("已删除自定义素材");
+        } catch (err) {
+          UI.status("删除失败：" + err.message);
+        }
+      };
+      grid.appendChild(card);
+    }
+    elBody.appendChild(grid);
+  }
+}
+
+function filterCustom(items) {
+  const q = S.libQuery;
+  if (!q) return items;
+  return items.filter((i) => `${i.display} ${i.logical}`.toLowerCase().includes(q));
+}
+
+function openCustomImport() {
+  const body = `
+    <div class="row"><label>素材种类</label>
+      <select id="cz-cat">
+        <option value="background">背景</option>
+        <option value="cg">CG / 插图</option>
+        <option value="portrait">剧情立绘（单张）</option>
+        <option value="bgm">BGM</option>
+        <option value="se">SE / 语音</option>
+      </select></div>
+    <div class="row"><label>文件</label>
+      <input id="cz-files" type="file" multiple accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/flac,audio/aac"></div>
+    <div id="cz-msg" class="hint">可一次选多个文件；图片支持 png/jpg/webp/bmp/gif，音频支持 mp3/wav/ogg/m4a/flac/aac。</div>`;
+  showModal("导入自定义素材", body, [
+    { label: "取消", onclick: closeModal },
+    {
+      label: "开始导入",
+      cls: "primary",
+      onclick: async () => {
+        const cat = document.querySelector("#cz-cat").value;
+        const input = document.querySelector("#cz-files");
+        const msg = document.querySelector("#cz-msg");
+        const files = Array.from(input.files || []);
+        if (!files.length) { msg.textContent = "请选择要导入的文件"; return; }
+        const btn = document.querySelector(".m-foot .primary");
+        if (btn) { btn.disabled = true; btn.textContent = "导入中…"; }
+        let ok = 0;
+        const errors = [];
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          if (msg) msg.textContent = `正在导入 ${i + 1}/${files.length}：${f.name}`;
+          try {
+            const data = await uploadCustom(cat, f);
+            ok += (data.items || []).length;
+            errors.push(...(data.errors || []));
+            for (const it of data.items || []) {
+              if (it.cat === "bgm" || it.cat === "se") {
+                if (!it.length) measureAudioLength(it);
+              }
+            }
+          } catch (e) {
+            errors.push(`${f.name}: ${e.message}`);
+          }
+        }
+        await loadCustomAssets();
+        if (msg) msg.textContent = `导入完成：成功 ${ok} 个${errors.length ? `，失败 ${errors.length} 个：${errors.slice(0, 3).join("；")}` : ""}`;
+        UI.status(`自定义素材导入完成：${ok} 个`);
+        if (btn) { btn.disabled = false; btn.textContent = "继续导入"; }
+        if (S.libTab === "custom") renderLibrary();
+      },
+    },
+  ]);
+}
+
+function measureAudioLength(item) {
+  try {
+    const a = new Audio(`/api/custom/file/${item.id}`);
+    a.addEventListener("loadedmetadata", async () => {
+      const len = Number(a.duration);
+      if (len > 0) await setCustomLength(item.id, len);
+      await loadCustomAssets();
+    }, { once: true });
+    a.addEventListener("error", () => {}, { once: true });
+  } catch (e) { /* ignore */ }
 }
 
 function renderRichText() {

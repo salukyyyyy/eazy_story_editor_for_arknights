@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from arkstory import bundle, catalog, config, exporter, extract, importer, names, project, ui_assets  # noqa: E402
+from arkstory import bundle, catalog, config, custom, exporter, extract, importer, names, project, ui_assets  # noqa: E402
 
 EXPORT_ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
 
@@ -261,6 +261,39 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
 
+    def _read_multipart(self):
+        """极简 multipart/form-data 解析：返回 (fields, files)。files=[(filename, bytes)]"""
+        ctype = self.headers.get("Content-Type") or ""
+        m = re.search(r'boundary=([^;]+)', ctype)
+        length = int(self.headers.get("Content-Length") or 0)
+        if not m or length <= 0:
+            return {}, []
+        boundary = m.group(1).strip().strip('"').encode("utf-8")
+        raw = self.rfile.read(length)
+        fields = {}
+        files = []
+        for chunk in raw.split(b"--" + boundary):
+            chunk = chunk.strip(b"\r\n")
+            if not chunk or chunk == b"--":
+                continue
+            head, sep, body = chunk.partition(b"\r\n\r\n")
+            if not sep:
+                continue
+            text = head.decode("utf-8", "replace")
+            name_m = re.search(r'name="([^"]*)"', text)
+            file_m = re.search(r'filename="([^"]*)"', text)
+            if body.endswith(b"\r\n"):
+                body = body[:-2]
+            if not name_m:
+                continue
+            if file_m:
+                filename = file_m.group(1)
+                if filename:
+                    files.append((filename, body))
+            else:
+                fields[name_m.group(1)] = body.decode("utf-8", "replace")
+        return fields, files
+
     def _query(self):
         parsed = urllib.parse.urlsplit(self.path)
         return parsed.path, urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
@@ -398,14 +431,24 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         if path.startswith("/api/thumb/"):
-            item = catalog.get(path.rsplit("/", 1)[-1])
+            cid = path.rsplit("/", 1)[-1]
+            item = catalog.get(cid)
             if not item:
+                tpath = custom.thumb_path(cid)
+                if tpath:
+                    return self._png(tpath.read_bytes())
                 return self._json({"error": "asset not found"}, 404)
             return self._png(extract.thumb(item))
 
         if path.startswith("/api/full/"):
-            item = catalog.get(path.rsplit("/", 1)[-1])
+            cid = path.rsplit("/", 1)[-1]
+            item = catalog.get(cid)
             if not item:
+                citem = custom.get(cid)
+                cpath = custom.file_path(cid)
+                if citem and cpath:
+                    return self._send(200, cpath.read_bytes(), citem.get("mime") or "application/octet-stream",
+                                      cache="max-age=86400")
                 return self._json({"error": "asset not found"}, 404)
             return self._png(extract.full(item))
 
@@ -422,8 +465,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._png(extract.part(item, tex, alpha, max_width=max_width))
 
         if path.startswith("/api/portrait/"):
-            item = catalog.get(path.rsplit("/", 1)[-1])
+            cid = path.rsplit("/", 1)[-1]
+            item = catalog.get(cid)
             if not item:
+                pdata = custom.portrait_data(cid)
+                if pdata:
+                    return self._json(pdata)
                 return self._json({"error": "asset not found"}, 404)
             return self._json(extract.portrait_data(item))
 
@@ -515,16 +562,44 @@ class Handler(BaseHTTPRequestHandler):
             item_id, _, clip = rest.partition("/")
             item = catalog.get(item_id)
             clip = urllib.parse.unquote(clip)
-            if not item or not clip:
+            if not item:
+                got = custom.audio_file(item_id)
+                if got and clip:
+                    return self._send(200, got[0], got[1], cache="max-age=86400")
+                return self._json({"error": "audio not found"}, 404)
+            if not clip:
                 return self._json({"error": "audio not found"}, 404)
             data = extract.audio_wav(item, clip)
             return self._send(200, data, "audio/wav", cache="max-age=86400")
 
         if path.startswith("/api/audio/"):
-            item = catalog.get(path[len("/api/audio/"):])
+            aid = path[len("/api/audio/"):]
+            item = catalog.get(aid)
             if not item:
+                ainfo = custom.audio_info(aid)
+                if ainfo:
+                    return self._json(ainfo)
                 return self._json({"error": "audio asset not found"}, 404)
             return self._json(extract.audio_info(item))
+
+        if path == "/api/custom":
+            return self._json({"items": custom.items()})
+
+        if path.startswith("/api/custom/file/"):
+            cid = path.rsplit("/", 1)[-1]
+            cpath = custom.file_path(cid)
+            citem = custom.get(cid)
+            if not cpath or not citem:
+                return self._json({"error": "custom asset not found"}, 404)
+            return self._send(200, cpath.read_bytes(), citem.get("mime") or "application/octet-stream",
+                              cache="max-age=86400")
+
+        if path.startswith("/api/custom/thumb/"):
+            cid = path.rsplit("/", 1)[-1]
+            tpath = custom.thumb_path(cid)
+            if not tpath:
+                return self._json({"error": "custom thumb not found"}, 404)
+            return self._png(tpath.read_bytes())
 
         if path == "/api/demo":
             return self._json(build_demo())
@@ -542,6 +617,32 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "unknown api"}, 404)
 
     def _api_post(self, path: str, q: dict):
+        if path == "/api/custom/upload":
+            fields, files = self._read_multipart()
+            cat = (fields.get("cat") or "").strip()
+            if not files:
+                return self._json({"error": "没有收到文件"}, 400)
+            saved = []
+            errors = []
+            for fname, fdata in files:
+                try:
+                    saved.append(custom.add(cat, fname, fdata))
+                except Exception as e:
+                    errors.append(f"{fname}: {e}")
+            if not saved and errors:
+                return self._json({"error": "；".join(errors[:3])}, 400)
+            return self._json({"items": saved, "errors": errors})
+
+        if path == "/api/custom/meta":
+            body = self._read_json_body()
+            it = custom.update_meta(str(body.get("id") or ""), body.get("length"))
+            return self._json({"ok": bool(it), "item": it})
+
+        if path == "/api/custom/delete":
+            body = self._read_json_body()
+            ok = custom.remove(str(body.get("id") or ""))
+            return self._json({"ok": ok})
+
         if path == "/api/clientlog":
             body = self._read_json_body()
             try:

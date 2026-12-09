@@ -1,6 +1,6 @@
 // 批量编辑（画面 / 音频 / 立绘）——独立模块，不改动现有编辑逻辑。
-import { S, UI, curStep, operatorName, nextFreeSlot, uid } from "./state.js";
-import { thumbUrl, getJSON } from "./api.js";
+import { S, UI, curStep, operatorName, nextFreeSlot, uid, ensurePortraitData } from "./state.js";
+import { thumbUrl } from "./api.js";
 import { getAudioInfo } from "./audio.js";
 import { showModal, closeModal, escapeHtml } from "./modal.js";
 
@@ -30,6 +30,8 @@ const state = {
     name: "",
     newName: "",
     newAsset: null,
+    newData: null,
+    groupIndex: 0,
     addIfMissing: true,
     from: 1,
     to: 1,
@@ -53,10 +55,17 @@ function itemLabel(it) {
   return it ? it.display || it.logical || it.id : "";
 }
 function catalogOf(cat) {
-  return (S.catalog || []).filter((i) => i.cat === cat);
+  const base = (S.catalog || []).filter((i) => i.cat === cat);
+  const customItems = (S.customItems || []).filter((i) => i.cat === cat);
+  return base.concat(customItems);
 }
 function speakerNameOf(step) {
   return ((step && step.dialog && step.dialog.name) || "").trim();
+}
+function faceKey(name) {
+  const s = String(name || "");
+  const i = s.indexOf("$");
+  return i >= 0 ? s.slice(0, i) : s;
 }
 
 /* ---------------- 各类操作 ---------------- */
@@ -150,30 +159,40 @@ function speakerPortrait(st, name) {
     if (byKey) return byKey;
   }
   const it = st.portraits.find((p) => {
-    const item = (S.catalog || []).find((c) => c.id === p.assetId);
+    const item = (S.catalog || []).find((c) => c.id === p.assetId) ||
+      (S.customItems || []).find((c) => c.id === p.assetId);
     const nm = item ? operatorName(item.char_id) || item.operator || "" : "";
     return nm && nm === name;
   });
   return it || null;
 }
 
-function applyPortraitReplace(from, to) {
+async function replacePortraitsRange(from, to) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   const asset = state.portrait.newAsset;
-  if (!name || !asset) return 0;
-  let n = 0;
+  const result = { count: 0, missing: [] };
+  if (!name || !asset) return result;
+  const newData = state.portrait.newData || await ensurePortraitData(asset.id).catch(() => null);
+  if (!newData || !newData.groups || !newData.groups.length) {
+    UI.status("读取新立绘的姿态失败，请重试");
+    return result;
+  }
+  let gi = state.portrait.groupIndex || 0;
+  if (gi >= newData.groups.length) gi = 0;
+  const newGroup = newData.groups[gi];
+  const newFaces = newGroup.faces || [];
+
   for (let i = from - 1; i < to; i++) {
     const st = steps[i];
     if (!st) continue;
     let p = speakerPortrait(st, name);
     if (!p) {
       if (!state.portrait.addIfMissing) continue;
-      const it = (S.catalog || []).find((c) => c.id === asset.id);
       p = {
         key: uid("pt"),
         assetId: asset.id,
-        groupIndex: 0,
+        groupIndex: gi,
         faceIndex: 0,
         slot: nextFreeSlot(st),
         x: 0,
@@ -184,24 +203,42 @@ function applyPortraitReplace(from, to) {
       };
       if (!st.portraits) st.portraits = [];
       st.portraits.push(p);
-      if (!st.dialog.speaker) st.dialog.speaker = p.key;
-      if (it && !speakerNameOf(st)) {
-        const nm = operatorName(it.char_id) || it.operator || "";
-        if (nm) st.dialog.name = nm;
-      }
-      n++;
+      if (st.dialog && !st.dialog.speaker) st.dialog.speaker = p.key;
+      result.count++;
       continue;
     }
+    // 按原立绘的表情后缀匹配新立绘组：3$1 -> 3
+    let oldKey = "";
+    try {
+      const oldData = await ensurePortraitData(p.assetId);
+      if (oldData && oldData.groups) {
+        const og = oldData.groups[p.groupIndex || 0] || oldData.groups[0];
+        const oldFace = og && p.faceIndex > 0 ? og.faces[p.faceIndex - 1] : null;
+        if (oldFace) oldKey = faceKey(oldFace.name);
+      }
+    } catch (e) { /* ignore */ }
+    let newFaceIndex = 0;
+    let matched = null;
+    if (oldKey) {
+      const idx = newFaces.findIndex((f) => faceKey(f.name) === oldKey);
+      if (idx >= 0) {
+        newFaceIndex = idx + 1;
+        matched = newFaces[idx];
+      }
+    }
+    if (oldKey && !matched) {
+      result.missing.push({ step: i + 1, expr: oldKey });
+    }
     p.assetId = asset.id;
-    p.groupIndex = 0;
-    p.faceIndex = 0;
+    p.groupIndex = gi;
+    p.faceIndex = newFaceIndex;
     if (st.dialog && st.dialog.speaker === p.key) st.dialog.speakerAssetId = asset.id;
-    n++;
+    result.count++;
   }
-  return n;
+  return result;
 }
 
-function applyPortraitDelete(from, to) {
+function deletePortraitsRange(from, to) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   let n = 0;
@@ -210,19 +247,19 @@ function applyPortraitDelete(from, to) {
     if (!st) continue;
     const before = (st.portraits || []).length;
     if (!before) continue;
-    st.portraits = st.portraits.filter((p) => p !== speakerPortrait(st, name));
-    if (st.portraits.length !== before) {
-      n++;
-      if (st.dialog && st.dialog.speaker && !st.portraits.some((p) => p.key === st.dialog.speaker)) {
-        st.dialog.speaker = st.portraits.length ? st.portraits[0].key : null;
-        if (!st.dialog.speaker) st.dialog.speakerAssetId = null;
-      }
+    const victim = speakerPortrait(st, name);
+    if (!victim) continue;
+    st.portraits = st.portraits.filter((p) => p !== victim);
+    n++;
+    if (st.dialog && st.dialog.speaker && !st.portraits.some((p) => p.key === st.dialog.speaker)) {
+      st.dialog.speaker = st.portraits.length ? st.portraits[0].key : null;
+      if (!st.dialog.speaker) st.dialog.speakerAssetId = null;
     }
   }
   return n;
 }
 
-function applyPortraitRename(from, to) {
+function renameSpeakerRange(from, to) {
   const steps = S.project.steps;
   const name = state.portrait.name;
   const next = (state.portrait.newName || "").trim();
@@ -287,6 +324,14 @@ function render() {
   mask.querySelectorAll(".batch-range").forEach((r) => r.classList.toggle("hidden", r.dataset.for && !r.dataset.for.includes(state.tab)));
 }
 
+function missingReport(missing) {
+  const rows = missing.slice(0, 200).map((m) => `<li>第 ${m.step} 步：原表情 ${escapeHtml(m.expr)} → 新立绘没有对应表情，已用默认表情</li>`).join("");
+  const more = missing.length > 200 ? `<li>…… 其余 ${missing.length - 200} 项省略</li>` : "";
+  showModal("替换完成，但部分表情缺失", `
+    <div class="hint">新立绘组里找不到这些表情，已自动替换为默认表情。共 ${missing.length} 处：</div>
+    <ul class="batch-missing">${rows}${more}</ul>`, [{ label: "知道了", onclick: closeModal }]);
+}
+
 export function openBatchModal(applied) {
   if (!S.project || !S.project.steps || !S.project.steps.length) {
     UI.status("请先打开一个工程");
@@ -303,7 +348,10 @@ export function openBatchModal(applied) {
     bgmMode: "keep", bgmItem: null, seMode: "keep", seItem: null,
     seClip: null, seClips: [], seLoop: true, seCopy: false,
   };
-  state.portrait = { name: "", newName: "", newAsset: null, addIfMissing: true, from: cur, to: cur, segments: [] };
+  state.portrait = {
+    name: "", newName: "", newAsset: null, newData: null, groupIndex: 0,
+    addIfMissing: true, from: cur, to: cur, segments: [],
+  };
 
   const body = `
     <div class="batch-tabs">
@@ -391,7 +439,12 @@ export function openBatchModal(applied) {
         <span id="batch-pt-picked" class="hint">未选择</span>
         <label class="batch-inline"><input type="checkbox" id="batch-pt-add" checked> 该步没有立绘时添加</label>
       </div>
-      <div id="batch-pt-picker" class="hidden">${pickerHtml("pt")}</div>
+      <div id="batch-pt-picker">${pickerHtml("pt")}</div>
+      <div class="batch-row">
+        <label>新姿态</label>
+        <select id="batch-pt-group"><option value="0">姿态 1</option></select>
+        <span class="hint">表情按原立绘后缀自动匹配；缺失时用默认表情并列出清单</span>
+      </div>
       <div class="batch-row">
         <label>并入操作</label>
         <button class="small primary" id="batch-pt-replace">批量替换立绘</button>
@@ -402,7 +455,7 @@ export function openBatchModal(applied) {
         <input id="batch-sp-newname" placeholder="把该说话者的名字改成">
         <button class="small" id="batch-sp-rename">批量改名</button>
       </div>
-      <div class="hint">提示：区段根据“说话者名称”精确匹配；点区段可把范围设为该段，再批量替换立绘（表情/差分重置为默认）。</div>
+      <div class="hint">提示：区段根据“说话者名称”精确匹配；点区段可把范围设为该段。</div>
     </div>
   `;
 
@@ -411,43 +464,42 @@ export function openBatchModal(applied) {
     {
       label: "应用",
       cls: "primary",
-      onclick: () => {
+      onclick: async () => {
         const from = clampStep(mask.querySelector("#batch-from").value);
         const to = clampStep(mask.querySelector("#batch-to").value);
         const a = Math.min(from, to);
         const b = Math.max(from, to);
-        let count = 0;
-        const msgs = [];
+        let msgs = [];
         if (state.tab === "pic") {
-          count = applyPic(a, b);
+          const n = applyPic(a, b);
           if (state.pic.bgMode !== "keep" || state.pic.cgMode !== "keep") msgs.push(`画面已批量更新 ${a}–${b} 步`);
+          else { UI.status("请先选择要替换或清除的画面内容"); return; }
         } else if (state.tab === "audio") {
-          count = applyAudio(a, b);
+          applyAudio(a, b);
           msgs.push(`音频已批量更新 ${a}–${b} 步`);
         } else {
+          if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
+          if (!state.portrait.newAsset) { UI.status("请先选择一个立绘"); return; }
           const pa = Math.min(clampStep(mask.querySelector("#batch-pt-from").value), clampStep(mask.querySelector("#batch-pt-to").value));
           const pb = Math.max(clampStep(mask.querySelector("#batch-pt-from").value), clampStep(mask.querySelector("#batch-pt-to").value));
-          if (state.portrait.newAsset) {
-            count = applyPortraitReplace(pa, pb);
-            msgs.push(`已替换 ${count} 步的立绘（${pa}–${pb}）`);
-          } else {
-            UI.status("请先在“替换立绘为”里选择一个立绘");
-            return;
-          }
+          const res = await replacePortraitsRange(pa, pb);
+          msgs.push(`已替换 ${res.count} 步的立绘（${pa}–${pb}）`);
+          mask = null; closeModal();
+          if (onApplied) onApplied(msgs.join("；"));
+          if (res.missing.length) missingReport(res.missing);
+          return;
         }
         mask = null;
         closeModal();
-        if (onApplied) onApplied(msgs.join("；") || `批量编辑已应用（${count} 处）`);
+        if (onApplied) onApplied(msgs.join("；"));
       },
     },
   ]);
 
-  // 顶部页签
   mask.querySelectorAll(".batch-tab").forEach((btn) => {
     btn.onclick = () => { state.tab = btn.dataset.tab; render(); };
   });
 
-  // 范围
   const fromEl = mask.querySelector("#batch-from");
   const toEl = mask.querySelector("#batch-to");
   const syncRange = () => { state.from = clampStep(fromEl.value); state.to = clampStep(toEl.value); };
@@ -456,7 +508,6 @@ export function openBatchModal(applied) {
   mask.querySelector("#batch-cur").onclick = () => { fromEl.value = S.stepIndex + 1; toEl.value = S.stepIndex + 1; syncRange(); };
   mask.querySelector("#batch-all").onclick = () => { fromEl.value = 1; toEl.value = total; syncRange(); };
 
-  // 画面
   const bgMode = mask.querySelector("#batch-bg-mode");
   const cgMode = mask.querySelector("#batch-cg-mode");
   const bgPicker = mask.querySelector("#batch-bg-picker");
@@ -472,7 +523,6 @@ export function openBatchModal(applied) {
   renderPicker("bg", "background", (it) => { state.pic.bgItem = it; });
   renderPicker("cg", "cg", (it) => { state.pic.cgItem = it; });
 
-  // 音频
   const bgmMode = mask.querySelector("#batch-bgm-mode");
   const bgmPicker = mask.querySelector("#batch-bgm-picker");
   bgmMode.onchange = () => {
@@ -492,6 +542,12 @@ export function openBatchModal(applied) {
   seLoop.onchange = () => { state.audio.seLoop = seLoop.checked; };
   renderPicker("se", "se", async (it) => {
     state.audio.seItem = it;
+    if (it.custom) {
+      state.audio.seClips = [{ name: it.clip || "main", length: it.length || 0 }];
+      seClipSel.innerHTML = `<option value="0">${escapeHtml(it.clip || "main")} (${(it.length || 0).toFixed(1)}s)</option>`;
+      state.audio.seClip = state.audio.seClips[0];
+      return;
+    }
     seClipSel.innerHTML = `<option>解析中…</option>`;
     try {
       const info = await getAudioInfo(it.id);
@@ -511,7 +567,7 @@ export function openBatchModal(applied) {
     state.audio.seClip = state.audio.seClips[i] || null;
   };
 
-  // 立绘
+  // ---------- 立绘 ----------
   const nameEl = mask.querySelector("#batch-sp-name");
   const namesList = mask.querySelector("#batch-sp-names");
   const segBox = mask.querySelector("#batch-sp-segments");
@@ -549,7 +605,7 @@ export function openBatchModal(applied) {
   mask.querySelector("#batch-sp-find").onclick = renderSegments;
   nameEl.oninput = () => { state.portrait.name = (nameEl.value || "").trim(); };
   mask.querySelector("#batch-pt-fill").onclick = () => {
-    if (!state.portrait.segments.length) { renderSegments(); }
+    if (!state.portrait.segments.length) renderSegments();
     if (state.portrait.segments.length) {
       ptFrom.value = state.portrait.segments[0].start + 1;
       ptTo.value = state.portrait.segments[state.portrait.segments.length - 1].end + 1;
@@ -557,31 +613,44 @@ export function openBatchModal(applied) {
   };
 
   const ptPicked = mask.querySelector("#batch-pt-picked");
-  const ptPicker = mask.querySelector("#batch-pt-picker");
-  ptPicker.classList.remove("hidden");
-  renderPicker("pt", "portrait", (it) => {
+  const groupSel = mask.querySelector("#batch-pt-group");
+  renderPicker("pt", "portrait", async (it) => {
     state.portrait.newAsset = it;
+    state.portrait.newData = null;
+    state.portrait.groupIndex = 0;
     ptPicked.textContent = itemLabel(it);
+    groupSel.innerHTML = `<option value="0">姿态 1</option>`;
+    try {
+      const data = await ensurePortraitData(it.id);
+      state.portrait.newData = data;
+      const groups = (data && data.groups) || [];
+      groupSel.innerHTML = groups.map((g, i) => `<option value="${i}">姿态 ${i + 1}（${(g.faces || []).length} 表情）</option>`).join("") || `<option value="0">姿态 1</option>`;
+    } catch (e) {
+      UI.status("读取立绘姿态失败：" + e.message);
+    }
   });
+  groupSel.onchange = () => { state.portrait.groupIndex = Number(groupSel.value) || 0; };
   mask.querySelector("#batch-pt-add").onchange = (e) => { state.portrait.addIfMissing = e.target.checked; };
-  const newNameEl = mask.querySelector("#batch-sp-newname");
+
   mask.querySelector("#batch-pt-delete").onclick = () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
     const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
     const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const n = applyPortraitDelete(a, b);
-    closeModal(); mask = null;
+    const n = deletePortraitsRange(a, b);
+    mask = null; closeModal();
     if (onApplied) onApplied(`已删除 ${n} 步中该说话者的立绘（${a}–${b}）`);
   };
-  mask.querySelector("#batch-pt-replace").onclick = () => {
+  mask.querySelector("#batch-pt-replace").onclick = async () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称并查找"); return; }
-    if (!state.portrait.newAsset) { UI.status("请先在下方选择一个立绘"); return; }
+    if (!state.portrait.newAsset) { UI.status("请先选择一个立绘"); return; }
     const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
     const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const n = state.portrait.addIfMissing ? applyPortraitReplace(a, b) : applyPortraitReplace(a, b);
-    closeModal(); mask = null;
-    if (onApplied) onApplied(`已替换 ${n} 步的立绘（${a}–${b}）`);
+    const res = await replacePortraitsRange(a, b);
+    mask = null; closeModal();
+    if (onApplied) onApplied(`已替换 ${res.count} 步的立绘（${a}–${b}）`);
+    if (res.missing.length) missingReport(res.missing);
   };
+  const newNameEl = mask.querySelector("#batch-sp-newname");
   mask.querySelector("#batch-sp-rename").onclick = () => {
     if (!state.portrait.name) { UI.status("请先输入说话者名称"); return; }
     const next = (newNameEl.value || "").trim();
@@ -589,8 +658,8 @@ export function openBatchModal(applied) {
     state.portrait.newName = next;
     const a = Math.min(clampStep(ptFrom.value), clampStep(ptTo.value));
     const b = Math.max(clampStep(ptFrom.value), clampStep(ptTo.value));
-    const n = applyPortraitRename(a, b);
-    closeModal(); mask = null;
+    const n = renameSpeakerRange(a, b);
+    mask = null; closeModal();
     if (onApplied) onApplied(`已把 ${n} 步的说话者改名为「${next}」（${a}–${b}）`);
   };
 
