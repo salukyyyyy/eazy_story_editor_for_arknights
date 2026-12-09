@@ -2,6 +2,7 @@
 // the stage while editing; the canvas only renders dialogue during playback/export.
 import { S, curStep, prefixOf, UI, setFirstPersonName } from "./state.js";
 import { BASE_TEXT_STYLE, styleAt, adjustRanges } from "./richtext.js";
+import { dialogMetrics, computeDialogMetrics } from "./stage.js";
 
 let root = null;
 let nameEl = null;
@@ -23,15 +24,83 @@ export function hideInlineDialog() {
   hide();
 }
 
-function setOverlayHidden(el, hidden) {
-  el.classList.toggle("transparent", hidden);
-  // 内联兜底：画布才是编辑态的可见文字层，覆盖层绝不能把文字画出来。
-  // 浏览器/WebView 缓存了旧 app.css 时，class 规则可能不生效，这里直接写内联样式。
-  el.style.color = hidden ? "transparent" : "";
-  el.style.textShadow = hidden ? "none" : "";
+function firstGlyphRect(el) {
   try {
-    el.style.setProperty("-webkit-text-fill-color", hidden ? "transparent" : "");
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    for (const r of range.getClientRects()) {
+      if (r.height > 0) return r;
+    }
   } catch (e) { /* ignore */ }
+  return null;
+}
+
+// 把可编辑层摆到与画布（播放/导出）完全相同的位置与字号：
+// 横向用画布算出的 textX/textW，纵向用第一行基线做一次测量校正。
+function alignDialogLayer() {
+  const step = curStep();
+  if (!step || !stageEl || !textEl) return;
+  const m = computeDialogMetrics(step) || dialogMetrics();
+  if (!m || !m.canvasW) return;
+  const stageRect = stageEl.getBoundingClientRect();
+  const cssW = stageRect.width || 1;
+  if (!m.canvasW) return;
+  const scale = cssW / m.canvasW; // 画布内坐标 -> CSS px
+  const fontSize = m.baseFont * scale;
+  const lineHeight = m.lineH * scale;
+
+  textEl.style.fontSize = `${fontSize}px`;
+  textEl.style.lineHeight = `${lineHeight}px`;
+  textEl.style.minHeight = `${m.minH * scale}px`;
+  textEl.style.width = `${m.textW * scale}px`;
+  textEl.style.paddingTop = "0px";
+  textEl.style.paddingLeft = "0px";
+  textEl.style.paddingRight = "0px";
+  if (prefixEl) {
+    prefixEl.style.fontSize = `${fontSize}px`;
+    prefixEl.style.lineHeight = `${lineHeight}px`;
+    prefixEl.style.width = `${m.textW * scale}px`;
+  }
+  nameEl.style.fontSize = `${Math.round(30 * m.k) * scale}px`;
+  nameEl.style.lineHeight = `${37.5 * m.k * scale}px`;
+  nameEl.style.paddingLeft = "0px";
+  nameEl.style.paddingRight = "0px";
+
+  // 目标：第一行字形顶部 = 画布 baseline - 画布 ascent
+  const targetTop = stageRect.top + (m.firstBaseline - m.ascent) * scale;
+  const targetLeft = stageRect.left + m.textX * scale;
+  const targetRight = stageRect.left + (m.nameX + m.nameW) * scale;
+
+  textEl.style.transform = "none";
+  textEl.style.marginLeft = "0px";
+  let tr = firstGlyphRect(textEl);
+  if (tr) {
+    const dx = targetLeft - tr.left;
+    if (Math.abs(dx) >= 0.3) {
+      textEl.style.marginLeft = `${dx.toFixed(2)}px`;
+      tr = firstGlyphRect(textEl);
+    }
+    if (tr) {
+      const dy = targetTop - tr.top;
+      if (Math.abs(dy) >= 0.3) textEl.style.transform = `translateY(${dy.toFixed(2)}px)`;
+    }
+  }
+  nameEl.style.transform = "none";
+  nameEl.style.marginLeft = "0px";
+  if (nameEl.textContent.trim()) {
+    let nr = firstGlyphRect(nameEl);
+    if (nr) {
+      const dxn = targetRight - nr.right;
+      if (Math.abs(dxn) >= 0.3) {
+        nameEl.style.marginLeft = `${dxn.toFixed(2)}px`;
+        nr = firstGlyphRect(nameEl);
+      }
+      if (nr) {
+        const dyn = targetTop - nr.top;
+        if (Math.abs(dyn) >= 0.3) nameEl.style.transform = `translateY(${dyn.toFixed(2)}px)`;
+      }
+    }
+  }
 }
 
 export function renderInlineDialog() {
@@ -43,36 +112,20 @@ export function renderInlineDialog() {
   }
   positionInline();
   root.classList.remove("hidden");
-  const k = (stageEl.clientWidth || 1280) / 1280;
-  nameEl.style.fontSize = `${30 * k}px`;
-  nameEl.style.lineHeight = `${37.5 * k}px`;
-  textEl.style.fontSize = `${24 * k}px`;
-  textEl.style.lineHeight = `${34 * k}px`;
-  textEl.style.minHeight = `${74.4 * k}px`;
-  prefixEl.style.fontSize = `${24 * k}px`;
-  prefixEl.style.lineHeight = `${34 * k}px`;
 
   const name = step.dialog.name || "";
   if (document.activeElement !== nameEl) nameEl.textContent = name;
   nameEl.classList.toggle("empty", !name.trim());
-  // The canvas is the visible text layer in the editor (same geometry as
-  // playback); the contenteditable layer only provides hit-testing/caret.
-  // When the step hides the dialogue at runtime, the canvas draws nothing,
-  // so keep the editor text visible instead of transparent.
-  const hiddenRuntime = !!step.hideDialog;
-  setOverlayHidden(nameEl, !!name.trim() && !hiddenRuntime);
 
   const prefix = step.dialog.continuePrev ? prefixOf(S.stepIndex) : "";
   prefixEl.textContent = prefix;
   prefixEl.classList.toggle("hidden", !prefix);
-  setOverlayHidden(prefixEl, !!prefix && !hiddenRuntime);
 
   const own = step.dialog.text || "";
   if (document.activeElement !== textEl) {
     renderRichInto(textEl, own, step.dialog.rich || [], (stageEl.clientWidth || 1920) / 1920);
   }
   textEl.classList.toggle("empty", !own.trim());
-  setOverlayHidden(textEl, !!own.trim() && !hiddenRuntime);
 
   contEl.checked = !!step.dialog.continuePrev;
   contEl.disabled = S.stepIndex === 0;
@@ -81,7 +134,8 @@ export function renderInlineDialog() {
   clearEl.style.display = spans.length ? "" : "none";
   toolsVisible(true);
   positionTools();
-  diagInline(step, hiddenRuntime);
+  alignDialogLayer();
+  diagInline(step, !!step.hideDialog);
 }
 
 // 诊断：编辑层每次渲染时把真实状态回报给服务端（写入 cache/clientlog.txt），
@@ -183,7 +237,7 @@ export function initInlineDialog() {
       step.dialog.name = raw;
     }
     nameEl.classList.toggle("empty", !step.dialog.name.trim());
-    setOverlayHidden(nameEl, !!step.dialog.name.trim() && !step.hideDialog);
+    alignDialogLayer();
     UI.stage();
     if (UI.textChanged) UI.textChanged();
   });
@@ -248,7 +302,6 @@ function commitText() {
   step.dialog.rich = adjustRanges(old, own, step.dialog.rich || []);
   step.dialog.text = own;
   textEl.classList.toggle("empty", !own.trim());
-  setOverlayHidden(textEl, !!own.trim() && !step.hideDialog);
   UI.stage();
   if (!composing) {
     renderRichInto(textEl, own, step.dialog.rich || [], (stageEl.clientWidth || 1920) / 1920);
@@ -258,6 +311,7 @@ function commitText() {
   richEl.textContent = spans.length ? `已应用 ${spans.length} 段富文本` : "";
   clearEl.style.display = spans.length ? "" : "none";
   positionTools();
+  alignDialogLayer();
   UI.stage();
   if (UI.textChanged) UI.textChanged();
   updateSelection();

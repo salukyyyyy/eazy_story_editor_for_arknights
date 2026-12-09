@@ -8,8 +8,92 @@ import { drawLocationBanner as drawGameLocationBanner } from "./location.js";
 const SLOT_X = { left: 0.344, center: 0.5, right: 0.656 };
 const BASE_FONT = '"SourceHanSC","Microsoft YaHei","PingFang SC",sans-serif';
 
+// 最近一次 drawDialog 的排版参数（画布坐标，1920×1080 基准）。编辑层用它把自己
+// 摆到和画布/播放完全相同的位置，两边文字不会错位。
+let _dialogMetrics = null;
+export function dialogMetrics() {
+  return _dialogMetrics;
+}
+
 function nowMs() {
   return typeof S.renderClock === "number" ? S.renderClock : performance.now();
+}
+
+// 对白排版（画布 1920×1080 坐标系）。编辑层与画布共用同一份计算，
+// 因此「编辑时看到的文字」和「播放/导出时画布画的文字」位置完全一致。
+function layoutDialog(ctx, W, H, step) {
+  const k = W / 1280; // upstream stage design baseline 1280×720
+  const s = W / 1920; // rich-text authoring scale
+  S.renderScale = k;
+  const left = Math.round(70 * k);
+  const right = Math.round(173 * k);
+  const bottom = Math.round(27 * k);
+  const captionW = W - left - right;
+  const nameW = captionW * 0.25;
+  const gap = captionW * 0.05;
+  const textX = left + nameW + gap;
+  const textW = captionW - nameW - gap;
+  const baseFont = 24 * k;
+  const lineH = 34 * k;
+  const padTop = 0.12 * baseFont;
+  const minH = 3.1 * baseFont;
+  const name = step.dialog ? step.dialog.name || "" : "";
+
+  const prefix = prefixOf(S.stepIndex);
+  const own = ownText(S.stepIndex);
+  const shown = S.playing ? Math.floor(Math.min(S.playback.shown || 0, own.length)) : own.length;
+  const visibleOwn = own.slice(0, shown);
+  const rich = step.dialog.rich || [];
+  const chars = [];
+  for (const ch of prefix) {
+    chars.push({
+      ch,
+      style: { ...BASE_TEXT_STYLE, size: baseFont, color: S.playing ? "#f0f0f2" : "#8b93a3", shadow: false },
+    });
+  }
+  for (let i = 0; i < visibleOwn.length; i++) {
+    const ov = styleAt(rich, i) || {};
+    chars.push({
+      ch: visibleOwn[i],
+      style: {
+        ...BASE_TEXT_STYLE,
+        ...ov,
+        size: (ov.size ?? 36) * s,
+        letterSpacing: (ov.letterSpacing ?? 0) * s,
+        outline: (ov.outline ?? 0) * s,
+      },
+    });
+  }
+
+  const lines = chars.length ? layoutStyledChars(ctx, chars, textW) : [];
+  const drawLines = lines.slice(0, 6);
+  const contentH = Math.max(minH, Math.max(1, drawLines.length) * lineH);
+  const captionBottom = H - bottom;
+  const captionTop = captionBottom - (contentH + padTop);
+  const firstBaseline = captionTop + padTop + (lineH - baseFont) / 2 + baseFont * 0.8;
+
+  ctx.save();
+  ctx.font = `${Math.round(baseFont)}px ${BASE_FONT}`;
+  const tm = ctx.measureText("国");
+  ctx.restore();
+  const metrics = {
+    canvasW: W, canvasH: H, textX, textW, nameX: left, nameW, baseFont, lineH,
+    padTop, minH, firstBaseline, captionTop, contentH, k, s,
+    ascent: tm.actualBoundingBoxAscent || baseFont * 0.86,
+    descent: tm.actualBoundingBoxDescent || baseFont * 0.12,
+    lines: drawLines.length,
+  };
+  return { W, H, k, s, left, right, bottom, nameW, textX, textW, baseFont, lineH,
+           padTop, minH, name, drawLines, contentH, captionTop, firstBaseline, metrics };
+}
+
+// 供编辑层同步调用：在独立离屏画布上算出与播放完全相同的排版参数。
+export function computeDialogMetrics(step) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1920;
+  canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  return layoutDialog(ctx, canvas.width, canvas.height, step).metrics;
 }
 
 function fontForStyle(style) {
@@ -229,7 +313,7 @@ export class Stage {
 
       await drawBottomGradient(ctx, W, H);
       if (token !== this.token) return;
-      if (!step.hideDialog) this.drawDialog(step);
+      this.drawDialog(step);
       this.drawFloatingText(step, elapsed);
       this.drawLocationBanner(step, elapsed);
 
@@ -860,63 +944,15 @@ export class Stage {
 
   drawDialog(step) {
     const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
-    const k = W / 1280; // upstream stage design baseline 1280×720
-    const s = W / 1920; // rich-text authoring scale
-    S.renderScale = k;
-    const left = Math.round(70 * k);
-    const right = Math.round(173 * k);
-    const bottom = Math.round(27 * k);
-    const captionW = W - left - right;
-    const nameW = captionW * 0.25;
-    const gap = captionW * 0.05;
-    const textX = left + nameW + gap;
-    const textW = captionW - nameW - gap;
-    const baseFont = 24 * k;
-    const lineH = 34 * k;
-    const padTop = 0.12 * baseFont;
-    const minH = 3.1 * baseFont;
-    const name = step.dialog ? step.dialog.name || "" : "";
+    const L = layoutDialog(ctx, this.canvas.width, this.canvas.height, step);
+    this._dialogMetrics = L.metrics;
+    _dialogMetrics = L.metrics;
+    // 编辑态：画布不画对白（文字由 DOM 可编辑层负责，两者坐标一致）。
+    if (!S.playing) return;
+    // 运行时隐藏对白的步骤：只记录排版参数，不画。
+    if (step.hideDialog) return;
 
-    const prefix = prefixOf(S.stepIndex);
-    const own = ownText(S.stepIndex);
-    const shown = S.playing ? Math.floor(Math.min(S.playback.shown || 0, own.length)) : own.length;
-    const visibleOwn = own.slice(0, shown);
-    const rich = step.dialog.rich || [];
-    // Playback uses the game's typewriter layout (visible text only, bottom
-    // anchored). The editor overlay is transparent and drawn from this same
-    // full-text canvas state, so finishing playback never switches geometry.
-    const chars = [];
-    for (const ch of prefix) {
-      chars.push({
-        ch,
-        style: { ...BASE_TEXT_STYLE, size: baseFont, color: S.playing ? "#f0f0f2" : "#8b93a3", shadow: false },
-      });
-    }
-    for (let i = 0; i < visibleOwn.length; i++) {
-      const ov = styleAt(rich, i) || {};
-      chars.push({
-        ch: visibleOwn[i],
-        style: {
-          ...BASE_TEXT_STYLE,
-          ...ov,
-          size: (ov.size ?? 36) * s,
-          letterSpacing: (ov.letterSpacing ?? 0) * s,
-          outline: (ov.outline ?? 0) * s,
-        },
-      });
-    }
-
-    const lines = chars.length ? layoutStyledChars(ctx, chars, textW) : [];
-    const maxLines = 6;
-    const drawLines = lines.slice(0, maxLines);
-    // CSS `.ark-sp-caption` is bottom-anchored at 27px with a 3.1em text min-height.
-    const contentH = Math.max(minH, Math.max(1, drawLines.length) * lineH);
-    const captionBottom = H - bottom;
-    const captionTop = captionBottom - (contentH + padTop);
-    const firstBaseline = captionTop + padTop + (lineH - baseFont) / 2 + baseFont * 0.8;
-
+    const { k, s, left, nameW, textX, lineH, captionTop, contentH, padTop, firstBaseline, name, drawLines } = L;
     if (name) {
       ctx.save();
       ctx.beginPath();
