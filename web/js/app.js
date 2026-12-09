@@ -1148,6 +1148,7 @@ function openSettings(firstRun) {
     <div class="row"><label>打字速度</label><input id="set-cps" type="number" step="1" min="5" max="120" value="${s.typewriter_cps ?? 30}"><span class="hint">字/秒</span></div>
     <div class="row"><label>打完停顿</label><input id="set-pause" type="number" step="0.1" min="0" max="10" value="${s.pause_base ?? 1.4}"><span class="hint">秒</span></div>
     <div class="row"><label>每字追加</label><input id="set-perchar" type="number" step="0.01" min="0" max="1" value="${s.pause_per_char ?? 0.03}"><span class="hint">秒/字（贴近游戏自动模式）</span></div>
+    <div class="row"><label>BGM 切换淡变</label><input id="set-bgmswitch" type="number" step="0.1" min="0" max="6" value="${s.bgm_switch_fade ?? 1}"><span class="hint">秒；整首 BGM 切换时的交叉淡出/淡入（0 = 硬切，导出生效）</span></div>
     <div class="row"><label>BGM/循环SE渐变</label><input id="set-bgmfade" type="number" step="0.1" min="0" max="10" value="${s.bgm_crossfade ?? 1}"><span class="hint">秒；0 = 分段电平，不做渐变</span></div>
     <div class="row"><label>原生UI</label><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:#9aa3b5"><input id="set-nativeui" type="checkbox" ${s.show_native_ui !== false ? "checked" : ""} style="width:auto"> 显示游戏原生 UI（顶栏图标 / 1X / 自动 / 跳过）</label></div>
     <div class="row"><button id="btn-reset-ui">恢复默认 UI</button><span class="hint">恢复内置原生 UI 与默认位置（保存后生效）</span></div>
@@ -1162,6 +1163,7 @@ function openSettings(firstRun) {
           pause_base: parseFloat($("set-pause").value) || 0,
           pause_per_char: parseFloat($("set-perchar").value) || 0,
           bgm_crossfade: Math.max(0, parseFloat($("set-bgmfade").value) || 0),
+          bgm_switch_fade: Math.max(0, parseFloat($("set-bgmswitch").value) || 0),
           show_native_ui: $("set-nativeui").checked,
         };
         try {

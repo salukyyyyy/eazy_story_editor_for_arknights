@@ -35,6 +35,7 @@ DEFAULT_CONFIG = {
         "stage_height": 1080,
         "show_native_ui": True,
         "bgm_crossfade": 1.0,            # seconds; 0 = stepped volume levels
+        "bgm_switch_fade": 1.0,          # seconds; crossfade when a different BGM starts (0 = hard cut)
         "export": {"resolution": "1080p", "fps": 60},
     },
     "last_project": "",

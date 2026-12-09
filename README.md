@@ -336,3 +336,5 @@ config.example.json     配置示例
 仓库名：`eazy_story_editor_for_arknights`。首次上传、更新、发布 Release 的逐步操作见：
 
 **[docs/上传到GitHub教程.md](docs/上传到GitHub教程.md)**
+
+- **BGM 切换淡变**：设置里可调整首 BGM 切换时的交叉淡出/淡入时长（默认 1.0s，0 = 硬切），导出 MP4 时按此衔接，避免前后两首同时响或生硬切换

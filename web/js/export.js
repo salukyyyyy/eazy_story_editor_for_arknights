@@ -110,9 +110,27 @@ async function scheduleBgm(ctx, seg) {
   const total = ctx.length / ctx.sampleRate;
   const baseVolume = seg.volume != null ? seg.volume : 1;
   const master = ctx.createGain();
-  master.connect(ctx.destination);
+  // 单独的淡变节点：整首 BGM 衔接的淡入/淡出，与逐步音量事件互不干扰
+  const fadeGain = ctx.createGain();
+  master.connect(fadeGain);
+  fadeGain.connect(ctx.destination);
+  const fadeIn = Math.max(0, seg._fadeIn || 0);
+  const fadeOut = Math.max(0, seg._fadeOut || 0);
+  const startAt = Math.max(0, seg.start);
+  const stopAt = Math.min(total, seg._stopAt != null ? seg._stopAt : seg.end);
+  if (fadeIn > 0) {
+    fadeGain.gain.setValueAtTime(0, startAt);
+    fadeGain.gain.linearRampToValueAtTime(1, Math.min(stopAt, startAt + fadeIn));
+  } else {
+    fadeGain.gain.setValueAtTime(1, startAt);
+  }
+  if (fadeOut > 0) {
+    const foStart = Math.min(stopAt, Math.max(startAt, seg.end));
+    fadeGain.gain.setValueAtTime(1, foStart);
+    fadeGain.gain.linearRampToValueAtTime(0, stopAt);
+  }
   let current = 0.8 * baseVolume;
-  master.gain.setValueAtTime(current, Math.max(0, seg.start));
+  master.gain.setValueAtTime(current, startAt);
   for (const ev of seg.volumeEvents || []) {
     const time = Math.max(0, Math.min(total, ev.time));
     const target = 0.8 * (ev.volume != null ? ev.volume : 1);
@@ -124,8 +142,7 @@ async function scheduleBgm(ctx, seg) {
   }
   // 这一段 BGM 只在 [seg.start, seg.end) 内播放：所有 buffer 源都必须在
   // seg.end 处 stop，否则最后一轮循环会越过切换点，和下一段 BGM 叠在一起。
-  const endAt = Math.min(total, Math.max(seg.start, seg.end));
-  let t = Math.max(0, seg.start);
+  let t = startAt;
   if (intro && loop) {
     const ib = await decodeClip(ctx, seg.id, intro.name);
     if (t < total) {
@@ -133,20 +150,20 @@ async function scheduleBgm(ctx, seg) {
       src.buffer = ib;
       src.connect(master);
       src.start(t);
-      try { src.stop(Math.max(t, endAt)); } catch (e) { /* ignore */ }
+      try { src.stop(Math.max(t, stopAt)); } catch (e) { /* ignore */ }
       t += ib.duration;
     }
   }
   const lb = await decodeClip(ctx, seg.id, loop.name);
   if (!lb) return;
   let guard = 0;
-  while (t < endAt - 0.02 && guard < 500) {
+  while (t < stopAt - 0.02 && guard < 500) {
     guard += 1;
     const src = ctx.createBufferSource();
     src.buffer = lb;
     src.connect(master);
     src.start(t);
-    try { src.stop(Math.max(t, endAt)); } catch (e) { /* ignore */ }
+    try { src.stop(Math.max(t, stopAt)); } catch (e) { /* ignore */ }
     t += lb.duration;
   }
 }
@@ -253,6 +270,15 @@ export async function renderAudio(project, timeline, settings, onProgress) {
     }
   });
   if (cur) { cur.end = timeline.duration; segs.push(cur); }
+  // 整首 BGM 切换时的交叉淡变：旧曲在切换点后淡出、新曲在切换点淡入
+  const switchFade = Math.max(0, Number(settings.bgm_switch_fade != null ? settings.bgm_switch_fade : 0));
+  for (const seg of segs) {
+    const fadeIn = seg.start > 0 ? switchFade : 0;
+    const fadeOut = seg.end < timeline.duration ? switchFade : 0;
+    seg._fadeIn = Math.min(fadeIn, Math.max(0, (seg.end - seg.start) * 0.5));
+    seg._fadeOut = Math.min(fadeOut, Math.max(0, (seg.end - seg.start) * 0.5));
+    seg._stopAt = Math.min(timeline.duration, seg.end + seg._fadeOut);
+  }
   let done = 0;
   for (const seg of segs) {
     try { await scheduleBgm(ctx, seg); } catch (e) { console.warn("bgm schedule failed", seg.id, e); }
