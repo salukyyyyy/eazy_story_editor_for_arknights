@@ -23,6 +23,14 @@ EDGE_CANDIDATES = [
 ]
 
 
+def _log(msg: str):
+    """pythonw.exe 下没有 stdout，直接 print 会抛异常并让程序静默退出。"""
+    try:
+        print(msg, flush=True)
+    except Exception:
+        pass
+
+
 def wait_server(timeout=30.0):
     start = time.time()
     while time.time() - start < timeout:
@@ -37,13 +45,17 @@ def wait_server(timeout=30.0):
 
 def open_browser_fallback():
     edge = next((p for p in EDGE_CANDIDATES if os.path.exists(p)), None)
-    if edge:
-        subprocess.Popen([edge, f"--app={OPEN_URL}", "--window-size=1600,1000"])
-        print("Fallback: opened Edge app window")
-    else:
-        import webbrowser
-        webbrowser.open(OPEN_URL)
-        print("Fallback: opened default browser")
+    try:
+        if edge:
+            subprocess.Popen([edge, f"--app={OPEN_URL}", "--window-size=1600,1000"])
+            _log("Fallback: opened Edge app window")
+        else:
+            import webbrowser
+            webbrowser.open(OPEN_URL)
+            _log("Fallback: opened default browser")
+    except Exception as e:
+        _log(f"Fallback failed: {type(e).__name__}: {e}")
+        return
     try:
         while True:
             time.sleep(1)
@@ -54,7 +66,7 @@ def open_browser_fallback():
 def main():
     threading.Thread(target=srv.main, daemon=True).start()
     if not wait_server():
-        print("Server failed to start")
+        _log("Server failed to start")
         return 1
     try:
         import webview
@@ -68,7 +80,7 @@ def main():
         webview.start()
         return 0
     except Exception as e:
-        print("pywebview unavailable:", type(e).__name__, e)
+        _log(f"pywebview unavailable: {type(e).__name__}: {e}")
         open_browser_fallback()
         return 0
 
