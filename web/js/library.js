@@ -731,14 +731,18 @@ function renderCustom() {
       const isImg = cat === "background" || cat === "cg" || cat === "portrait";
       card.innerHTML = `${isImg ? `<img loading="lazy" src="${thumbUrl(item.id)}" alt="">` : `<div class="cz-audio">♪</div>`}
         <div class="cap">${escapeHtml(item.display)}</div>
-        ${isImg ? `<button class="cz-place" title="重新摆放：调整默认高度与 100% 大小">重新摆放</button>` : ""}
         <button class="cz-del" title="删除这个自定义素材">×</button>`;
       card.onclick = () => applyCustomItem(item);
-      const placeBtn = card.querySelector(".cz-place");
-      if (placeBtn) {
-        placeBtn.onclick = (e) => {
-          e.stopPropagation();
-          openImagePlacementModal(item, () => { renderLibrary(); });
+      if (isImg) {
+        card.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          showCtxMenu(ev, (menu) => {
+            addMenuButton(menu, "重新摆放…", () => {
+              closeAssetMenu();
+              openImagePlacementModal(item, () => { renderLibrary(); });
+            });
+          });
         };
       }
       card.querySelector(".cz-del").onclick = async (e) => {

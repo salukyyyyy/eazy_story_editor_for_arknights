@@ -152,6 +152,7 @@ function sampleAnim(anim, elapsed) {
   else if (ease === "easeOut") k = 1 - (1 - k) * (1 - k);
   const lerp = (pa, pb) => (pa ?? 0) + ((pb ?? 0) - (pa ?? 0)) * k;
   return {
+    absolute: !!anim.absolute,
     x: lerp(a.x, b.x),
     y: lerp(a.y, b.y),
     scale: lerp(a.scale ?? 1, b.scale ?? 1),
@@ -386,13 +387,15 @@ export class Stage {
     if (this._worldFx) filters.push(this._worldFx);
     ctx.save();
     if (filters.length) ctx.filter = filters.join(" ");
+    const sx = W / 1920;
     if (anim) {
       ctx.globalAlpha = anim.alpha ?? 1;
-      ctx.translate(W / 2 + (anim.x || 0), H / 2 + (anim.y || 0));
+      ctx.translate(W / 2 + (anim.x || 0) * sx, H / 2 + (anim.y || 0) * sx);
       ctx.scale(anim.scale || 1, anim.scale || 1);
       ctx.translate(-W / 2, -H / 2);
     }
-    drawCover(ctx, this.bgImg, W, H, (step.bg.scale || 1) * (step.bg.baseScale || 1), (step.bg.y || 0) + (step.bg.baseY || 0));
+    drawCover(ctx, this.bgImg, W, H, (step.bg.scale || 1) * (step.bg.baseScale || 1),
+      ((step.bg.y || 0) + (step.bg.baseY || 0)) * sx);
     ctx.restore();
   }
 
@@ -429,13 +432,15 @@ export class Stage {
     if (gray > 0) cgFilters.push(`grayscale(${gray})`);
     if (this._worldFx) cgFilters.push(this._worldFx);
     if (cgFilters.length) ctx.filter = cgFilters.join(" ");
+    const sx = W / 1920;
     if (anim) {
       ctx.globalAlpha = anim.alpha ?? 1;
-      ctx.translate(W / 2 + (anim.x || 0), H / 2 + (anim.y || 0));
+      ctx.translate(W / 2 + (anim.x || 0) * sx, H / 2 + (anim.y || 0) * sx);
       ctx.scale(anim.scale || 1, anim.scale || 1);
       ctx.translate(-W / 2, -H / 2);
     }
-    drawCover(ctx, this.cgImg, W, H, (step.cg.scale || 1) * (step.cg.baseScale || 1), (step.cg.y || 0) + (step.cg.baseY || 0));
+    drawCover(ctx, this.cgImg, W, H, (step.cg.scale || 1) * (step.cg.baseScale || 1),
+      ((step.cg.y || 0) + (step.cg.baseY || 0)) * sx);
     ctx.restore();
   }
 
@@ -444,6 +449,7 @@ export class Stage {
     const W = this.canvas.width;
     const H = this.canvas.height;
     const k = W / 1280;
+    const sx = W / 1920;
     const step = curStep();
     if (!step) return null;
     const sorted = [...step.portraits].sort((a, b) => (b.layer || 0) - (a.layer || 0));
@@ -458,7 +464,7 @@ export class Stage {
       const scale = (p.scale || 1) * (p.baseScale || 1);
       const boxW = (layout && layout.size ? layout.size.x : 1024) * k * scale;
       const boxH = (layout && layout.size ? layout.size.y : 1024) * k * scale;
-      const centerX = p.x != null ? p.x : W / 2;
+      const centerX = p.x != null ? p.x * sx : W / 2;
       const left = centerX - boxW / 2 + ((layout && layout.pos ? layout.pos.x : 0) || 0) * k;
       const top = H - boxH / 2 - ((layout && layout.pos ? layout.pos.y : 0) || 0) * k + ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k;
       const iw = (g.body && g.body.width) || 1024;
@@ -478,6 +484,7 @@ export class Stage {
     const W = this.canvas.width;
     const H = this.canvas.height;
     const k = W / 1280; // upstream stage design baseline 1280×720
+    const sx = W / 1920; // 自定义坐标/关键帧按 1920 基准保存
     const speaker = speakerPortrait(step);
     const hasExplicitFocus = Array.isArray(step.focusSlots);
     const focusSet = hasExplicitFocus ? new Set(step.focusSlots) : null;
@@ -518,8 +525,8 @@ export class Stage {
       const dim = p.dim === true ? true : p.dim === false ? false : autoDim;
       // absolute=true 的关键帧记录的是画布绝对状态（x=中心、y=纵向像素、scale=倍率）
       const absolute = !!(anim && anim.absolute);
-      const animX = absolute ? 0 : (anim ? anim.x || 0 : 0);
-      const animY = anim ? anim.y || 0 : 0;
+      const animX = absolute ? 0 : (anim ? (anim.x || 0) * sx : 0);
+      const animY = anim ? (anim.y || 0) * sx : 0;
       let alpha = absolute ? (anim.alpha != null ? anim.alpha : 1) : (p.alpha != null ? p.alpha : 1);
       if (!absolute && anim) alpha *= anim.alpha ?? 1;
       const item = findItem(p.assetId);
@@ -527,9 +534,10 @@ export class Stage {
       const baseScale = p.baseScale || 1;
       const scale = absolute ? (anim.scale != null ? anim.scale : 1)
         : (p.scale || 1) * baseScale * (anim ? anim.scale || 1 : 1);
-      const centerX = absolute ? (anim.x != null ? anim.x : W / 2)
+      const centerX = absolute
+        ? (anim.x != null ? anim.x * sx : W / 2)
         : (p.slot === "custom" && p.x
-          ? p.x
+          ? p.x * sx
           : W / 2 + (p.slot === "left" ? -200 : p.slot === "right" ? 200 : 0) * k);
       let boxW;
       let boxH;

@@ -2680,16 +2680,3 @@ a.btn-link:hover { background: #7d6026; }
 }
 .anim-panel .ap-foot { padding: 8px 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; gap: 8px; justify-content: flex-end; }
 
-.card .cz-place {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 2px 6px;
-  font-size: 11px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(10, 14, 22, 0.72);
-  color: #dfe6f2;
-  cursor: pointer;
-}
-.card .cz-place:hover { background: rgba(232, 179, 75, 0.28); }

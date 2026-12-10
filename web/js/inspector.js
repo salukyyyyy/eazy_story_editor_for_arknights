@@ -1391,6 +1391,13 @@ async function replacePortraitAsset(step, p, newId) {
   p.assetId = newId;
   p.groupIndex = gi;
   p.faceIndex = fi;
+  // 换成带「重新摆放」默认值的自定义立绘时，沿用它的默认高度/大小；
+  // 否则保留当前立绘已有的高度偏移，避免一换立绘就跳回默认位置。
+  const kReplace = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
+  if (newItem && newItem.stage_scale != null) {
+    p.baseScale = Number(newItem.stage_scale) || 1;
+    p.baseOffsetY = (Number(newItem.stage_y) || 0) / kReplace;
+  }
   if (step.dialog && step.dialog.speaker === p.key) {
     step.dialog.speakerAssetId = newId;
     const oldName = oldItem ? (operatorName(oldItem.char_id) || oldItem.operator || "") : "";

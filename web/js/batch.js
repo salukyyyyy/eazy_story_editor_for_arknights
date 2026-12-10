@@ -72,11 +72,42 @@ function charNameOfPortrait(p) {
   if (!p) return "";
   const item = itemById(p.assetId);
   if (!item) return "";
-  return (operatorName(item.char_id) || item.operator || "").trim();
+  return (operatorName(item.char_id) || item.operator || item.logical || item.display || "").trim();
+}
+
+// 一个立绘可被哪些名字检索到：中文名、char_id、逻辑名，以及去掉 n07/_1 后的角色前缀
+function charAliasesOfPortrait(p) {
+  if (!p) return [];
+  const item = itemById(p.assetId);
+  if (!item) return [];
+  const out = new Set();
+  const add = (v) => {
+    const s = String(v || "").trim();
+    if (s) out.add(s);
+  };
+  add(item.operator);
+  add(operatorName(item.char_id));
+  add(item.char_id);
+  add(item.logical);
+  add(item.display);
+  add(item.name);
+  const lg = String(item.logical || "");
+  const m = lg.match(/^(char_\d+_[a-z0-9]+?)(?:n\d+)?_\d+$/i);
+  if (m) {
+    add(m[1]);
+    add(operatorName(m[1]));
+  }
+  return [...out];
+}
+
+function portraitMatchesName(p, name) {
+  const n = String(name || "").trim();
+  if (!n) return false;
+  return charAliasesOfPortrait(p).some((a) => a === n || a.startsWith(n) || n.startsWith(a));
 }
 
 function charPortraitsOf(st, name) {
-  return ((st && st.portraits) || []).filter((p) => charNameOfPortrait(p) === name);
+  return ((st && st.portraits) || []).filter((p) => portraitMatchesName(p, name));
 }
 
 // 该步“主舞台上”是否有这个角色（不再只按说话者匹配）
@@ -275,6 +306,11 @@ async function replacePortraitsAt(indices) {
       p.assetId = asset.id;
       p.groupIndex = gi;
       p.faceIndex = newFaceIndex;
+      if (asset.stage_scale != null) {
+        const k = 1920 / 1280;
+        p.baseScale = Number(asset.stage_scale) || 1;
+        p.baseOffsetY = (Number(asset.stage_y) || 0) / k;
+      }
       if (st.dialog && st.dialog.speaker === p.key) st.dialog.speakerAssetId = asset.id;
       result.count++;
     }
@@ -463,9 +499,10 @@ export function openBatchModal(applied) {
 
     <div class="batch-panel hidden" data-panel="portrait">
       <div class="batch-row">
-        <label>说话者名称</label>
-        <input id="batch-sp-name" list="batch-sp-names" placeholder="输入角色名（按主舞台立绘匹配，如：凯尔希）">
+        <label>角色名称</label>
+        <input id="batch-sp-name" list="batch-sp-names" placeholder="角色名 / char_id / 立绘名（匹配主舞台在场的所有步）">
         <datalist id="batch-sp-names"></datalist>
+        <select id="batch-sp-pick" style="max-width:190px"><option value="">从场上角色选择…</option></select>
         <button class="small" id="batch-sp-find">查找出现位置</button>
       </div>
       <div id="batch-sp-segments" class="batch-segments hint">尚未查找</div>
@@ -615,15 +652,37 @@ export function openBatchModal(applied) {
   const ptFrom = mask.querySelector("#batch-pt-from");
   const ptTo = mask.querySelector("#batch-pt-to");
   const nameSet = new Set();
+  const onStage = new Map();
   for (const st of S.project.steps || []) {
+    const stepNames = new Set();
     for (const p of st.portraits || []) {
       const nm = charNameOfPortrait(p);
-      if (nm) nameSet.add(nm);
+      if (nm) {
+        nameSet.add(nm);
+        stepNames.add(nm);
+      }
+      for (const a of charAliasesOfPortrait(p)) {
+        if (a) nameSet.add(a);
+      }
     }
     if (speakerNameOf(st)) nameSet.add(speakerNameOf(st));
+    for (const nm of stepNames) onStage.set(nm, (onStage.get(nm) || 0) + 1);
   }
   const names = Array.from(nameSet);
   namesList.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+  const pickEl = mask.querySelector("#batch-sp-pick");
+  for (const [nm, cnt] of [...onStage].sort((a, b) => b[1] - a[1])) {
+    const opt = document.createElement("option");
+    opt.value = nm;
+    opt.textContent = `${nm}（${cnt} 步）`;
+    pickEl.appendChild(opt);
+  }
+  pickEl.onchange = () => {
+    if (!pickEl.value) return;
+    nameEl.value = pickEl.value;
+    state.portrait.name = pickEl.value;
+    renderSegments();
+  };
 
   const updateSegSummary = () => {
     const sum = segBox.querySelector("#batch-seg-sum");
