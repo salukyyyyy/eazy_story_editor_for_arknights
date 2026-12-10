@@ -6,4 +6,4 @@ _PYLIBS = _WS / "tools" / "pylibs"
 if _PYLIBS.exists():
     sys.path.insert(0, str(_PYLIBS))
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
