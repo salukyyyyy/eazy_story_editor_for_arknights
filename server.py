@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from arkstory import bundle, catalog, config, custom, exporter, extract, importer, names, project, ui_assets  # noqa: E402
+from arkstory import bundle, catalog, config, custom, exporter, extract, importer, names, portrait_export, project, ui_assets  # noqa: E402
 
 EXPORT_ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
 
@@ -752,6 +752,37 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     saved_info = {"saved": False, "saveError": str(e)}
             return self._json({"ok": True, "name": name, **saved_info, **result})
+
+        if path == "/api/portrait/export":
+            body = self._read_json_body()
+            ids = body.get("ids") or []
+            if not isinstance(ids, list) or not ids:
+                return self._json({"error": "缺少立绘 id 列表"}, 400)
+            items = []
+            for cid in ids:
+                it = catalog.get(str(cid))
+                if it and it.get("cat") == "portrait":
+                    items.append(it)
+            if not items:
+                return self._json({"error": "没有可导出的剧情立绘"}, 404)
+            raw_dir = str(body.get("dir") or "").strip()
+            if raw_dir:
+                outdir = Path(raw_dir).expanduser()
+                if not outdir.is_absolute():
+                    outdir = config.APP_DIR / outdir
+            else:
+                outdir = Path.home() / "Pictures" / "ArkStory导出"
+            try:
+                outdir.mkdir(parents=True, exist_ok=True)
+            except Exception as e:
+                return self._json({"error": f"无法创建文件夹：{e}"}, 400)
+            root_name = str(body.get("root") or "").strip() or (items[0].get("logical") or items[0]["id"])
+            try:
+                res = portrait_export.export_portrait_items(items, outdir, root_name)
+            except Exception as e:
+                return self._json({"error": f"导出失败：{e}"}, 500)
+            return self._json({"ok": True, "root": res["dir"], "dir": res["dir"],
+                               "files": res["files"], "bundles": res["bundles"], "size": 0})
 
         if path == "/api/asset/export":
             body = self._read_json_body()

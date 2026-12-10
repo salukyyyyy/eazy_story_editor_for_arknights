@@ -53,3 +53,8 @@ export async function pickFolder() {
 export async function openFolder(dir) {
   return postJSON("/api/open-folder", { dir });
 }
+
+
+export async function exportPortraits(ids, dir, root) {
+  return postJSON("/api/portrait/export", { ids, dir, root });
+}

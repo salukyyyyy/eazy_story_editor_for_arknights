@@ -1,5 +1,5 @@
 import { S, UI, itemsOf, operatorName, nextFreeSlot, uid, curStep } from "./state.js";
-import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength, exportAsset, pickFolder, openFolder } from "./api.js";
+import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength, exportAsset, exportPortraits, pickFolder, openFolder } from "./api.js";
 import { showModal, closeModal } from "./modal.js";
 import { syncBgm, playSe, getAudioInfo } from "./audio.js";
 import { BASE_TEXT_STYLE } from "./richtext.js";
@@ -102,19 +102,18 @@ function closeAssetMenu() {
   }
 }
 
-function openAssetMenu(ev, item) {
-  ev.preventDefault();
-  ev.stopPropagation();
+function addMenuButton(menu, label, onclick) {
+  const btn = document.createElement("button");
+  btn.textContent = label;
+  btn.onclick = onclick;
+  menu.appendChild(btn);
+}
+
+function showCtxMenu(ev, build) {
   closeAssetMenu();
   const menu = document.createElement("div");
   menu.className = "ctx-menu";
-  const btn = document.createElement("button");
-  btn.textContent = "导出到文件夹…";
-  btn.onclick = () => {
-    closeAssetMenu();
-    openAssetExportModal(item);
-  };
-  menu.appendChild(btn);
+  build(menu);
   document.body.appendChild(menu);
   const w = menu.offsetWidth || 180;
   const h = menu.offsetHeight || 40;
@@ -137,6 +136,96 @@ function openAssetMenu(ev, item) {
     }
   };
   document.addEventListener("keydown", onKey);
+}
+
+function openAssetMenu(ev, item) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const isPortrait = item.cat === "portrait";
+  showCtxMenu(ev, (menu) => {
+    if (isPortrait) {
+      addMenuButton(menu, "分层导出（立绘包 / 姿态 / 表情）…", () => {
+        closeAssetMenu();
+        openPortraitExportModal([item.id], item.logical || item.display || item.id);
+      });
+      addMenuButton(menu, "导出单张 PNG…", () => {
+        closeAssetMenu();
+        openAssetExportModal(item);
+      });
+    } else {
+      addMenuButton(menu, "导出到文件夹…", () => {
+        closeAssetMenu();
+        openAssetExportModal(item);
+      });
+    }
+  });
+}
+
+function openCharacterMenu(ev, group) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rootName = group.char_id && group.char_id !== "other"
+    ? group.char_id
+    : (group.operator || group.items[0].logical || "portraits");
+  showCtxMenu(ev, (menu) => {
+    addMenuButton(menu, `导出角色立绘（分层，${group.items.length} 个立绘包）…`, () => {
+      closeAssetMenu();
+      if (group.items.length > 20 && !window.confirm(`该分组包含 ${group.items.length} 个立绘包，导出文件会很多，确定继续吗？`)) return;
+      openPortraitExportModal(group.items.map((i) => i.id), rootName);
+    });
+  });
+}
+
+function openPortraitExportModal(ids, rootName) {
+  const lastDir = localStorage.getItem("arkstory.exportDir") || "";
+  const body = `
+    <div class="hint">按层级导出到文件夹：<b>${escapeHtml(rootName)}</b> / 立绘包 / 姿态N / body.png + 表情NN.png</div>
+    <div class="row"><label>文件夹</label><input id="asset-export-dir" style="flex:1" value="${escAttr(lastDir)}" placeholder="留空 = 图片\\ArkStory导出"></div>
+    <div class="row"><button class="small" id="asset-export-browse">选择文件夹…</button><span class="hint" id="asset-export-hint"></span></div>`;
+  const mask = showModal("分层导出剧情立绘", body, [
+    { label: "取消", onclick: closeModal },
+    { label: "导出", cls: "primary", onclick: doExport },
+  ]);
+  const input = mask.querySelector("#asset-export-dir");
+  const hint = mask.querySelector("#asset-export-hint");
+  const browse = mask.querySelector("#asset-export-browse");
+  browse.onclick = async () => {
+    browse.disabled = true;
+    hint.textContent = "正在打开文件夹选择框…";
+    try {
+      const res = await pickFolder();
+      if (res && res.dir) {
+        input.value = res.dir;
+        hint.textContent = "";
+      } else {
+        hint.textContent = res && res.cancelled ? "已取消选择" : "未选择文件夹";
+      }
+    } catch (e) {
+      hint.textContent = "无法打开系统选择框，请手动输入路径：" + e.message;
+    } finally {
+      browse.disabled = false;
+    }
+  };
+  async function doExport() {
+    hint.textContent = "正在导出（按姿态/表情分文件，可能需要几秒）…";
+    const dir = input.value.trim();
+    try {
+      const res = await exportPortraits(ids, dir, rootName);
+      if (dir) localStorage.setItem("arkstory.exportDir", dir);
+      const bodyEl = mask.querySelector(".m-body");
+      bodyEl.innerHTML = `<div class="hint">已导出到：</div>
+        <div class="hint" style="word-break:break-all">${escapeHtml(res.root || res.dir)}</div>
+        <div class="hint">${res.bundles || 0} 个立绘包 · ${res.files || 0} 个文件（含 body.png 与表情差分）</div>`;
+      const foot = mask.querySelector(".m-foot");
+      const openBtn = document.createElement("button");
+      openBtn.textContent = "打开所在文件夹";
+      openBtn.onclick = () => openFolder(res.dir).catch((e) => UI.status("打开失败：" + e.message));
+      foot.insertBefore(openBtn, foot.firstChild);
+      UI.status("已导出立绘：" + (res.root || res.dir));
+    } catch (e) {
+      hint.textContent = "导出失败：" + e.message;
+    }
+  }
 }
 
 function openAssetExportModal(item) {
@@ -248,6 +337,7 @@ function renderPortraits() {
       expandedChar = g.char_id;
       renderLibrary();
     };
+    card.oncontextmenu = (ev) => openCharacterMenu(ev, g);
     elBody.appendChild(card);
   }
 }
