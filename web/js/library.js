@@ -179,7 +179,7 @@ function openCharacterMenu(ev, group) {
 function openPortraitExportModal(ids, rootName) {
   const lastDir = localStorage.getItem("arkstory.exportDir") || "";
   const body = `
-    <div class="hint">按层级导出到文件夹：<b>${escapeHtml(rootName)}</b> / 立绘包 / 姿态N / body.png + 表情NN.png</div>
+    <div class="hint">按层级导出到文件夹：<b>${escapeHtml(rootName)}</b> / 立绘包 / 姿态N / body.png + 表情NN.png；整身表情差分合并到 姿态1/表情N.png</div>
     <div class="row"><label>文件夹</label><input id="asset-export-dir" style="flex:1" value="${escAttr(lastDir)}" placeholder="留空 = 图片\\ArkStory导出"></div>
     <div class="row"><button class="small" id="asset-export-browse">选择文件夹…</button><span class="hint" id="asset-export-hint"></span></div>`;
   const mask = showModal("分层导出剧情立绘", body, [
