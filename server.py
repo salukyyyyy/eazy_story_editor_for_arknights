@@ -229,6 +229,29 @@ def rebuild_catalog(game_dir: str) -> dict:
     return cat
 
 
+
+
+def _safe_export_name(name: str, fallback: str) -> str:
+    s = re.sub(r'[\\/:*?"<>|\r\n\t]+', "_", str(name or "")).strip(" .")
+    return (s[:80] or fallback)
+
+
+def _unique_export_path(outdir: Path, base: str, ext: str, data: bytes) -> Path:
+    out = outdir / (base + ext)
+    if not out.exists():
+        return out
+    try:
+        if out.stat().st_size == len(data) and out.read_bytes() == data:
+            return out
+    except OSError:
+        pass
+    for i in range(2, 1000):
+        cand = outdir / f"{base}_{i}{ext}"
+        if not cand.exists():
+            return cand
+    return outdir / f"{base}_{len(data)}{ext}"
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ArkStory/0.1.3"
 
@@ -729,6 +752,85 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     saved_info = {"saved": False, "saveError": str(e)}
             return self._json({"ok": True, "name": name, **saved_info, **result})
+
+        if path == "/api/asset/export":
+            body = self._read_json_body()
+            cid = str(body.get("id") or "").strip()
+            if not cid:
+                return self._json({"error": "缺少素材 id"}, 400)
+            raw_dir = str(body.get("dir") or "").strip()
+            if raw_dir:
+                outdir = Path(raw_dir).expanduser()
+                if not outdir.is_absolute():
+                    outdir = config.APP_DIR / outdir
+            else:
+                outdir = Path.home() / "Pictures" / "ArkStory导出"
+            try:
+                outdir.mkdir(parents=True, exist_ok=True)
+            except Exception as e:
+                return self._json({"error": f"无法创建文件夹：{e}"}, 400)
+            item = catalog.get(cid)
+            citem = None if item else custom.get(cid)
+            if item:
+                try:
+                    data = extract.full(item)
+                except Exception as e:
+                    return self._json({"error": f"导出失败：{e}"}, 500)
+                base = _safe_export_name(item.get("display") or item.get("logical"), cid)
+                ext = ".png"
+            elif citem:
+                fp = custom.file_path(cid)
+                if not fp or not Path(fp).exists():
+                    return self._json({"error": "自定义素材文件缺失"}, 404)
+                data = Path(fp).read_bytes()
+                base = _safe_export_name(citem.get("name") or cid, cid)
+                ext = Path(fp).suffix or ".png"
+            else:
+                return self._json({"error": "素材不存在"}, 404)
+            out = _unique_export_path(outdir, base, ext, data)
+            try:
+                out.write_bytes(data)
+            except Exception as e:
+                return self._json({"error": f"写入失败：{e}"}, 500)
+            return self._json({"ok": True, "file": str(out), "dir": str(outdir), "size": len(data)})
+
+        if path == "/api/pick-folder":
+            exe = sys.executable
+            if exe.lower().endswith("pythonw.exe"):
+                exe = exe[: -len("pythonw.exe")] + "python.exe"
+            script = (
+                "import tkinter as tk\n"
+                "from tkinter import filedialog\n"
+                "root = tk.Tk()\n"
+                "root.withdraw()\n"
+                "root.attributes('-topmost', True)\n"
+                "root.update()\n"
+                "p = filedialog.askdirectory(parent=root, title='选择导出文件夹')\n"
+                "root.destroy()\n"
+                "print(p or '', flush=True)\n"
+            )
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            try:
+                proc = subprocess.run([exe, "-X", "utf8", "-c", script], capture_output=True,
+                                      text=True, timeout=600, creationflags=flags)
+            except Exception as e:
+                return self._json({"error": f"无法打开文件夹选择框：{e}"}, 500)
+            lines = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+            chosen = lines[-1] if lines else ""
+            if not chosen and proc.returncode != 0:
+                return self._json({"error": "文件夹选择框不可用", "detail": (proc.stderr or "")[-500:]}, 500)
+            return self._json({"ok": True, "dir": chosen, "cancelled": not chosen})
+
+        if path == "/api/open-folder":
+            body = self._read_json_body()
+            d = Path(str(body.get("dir") or "")).expanduser()
+            if not d.is_dir():
+                return self._json({"error": "文件夹不存在"}, 404)
+            try:
+                os.startfile(str(d))  # noqa: S606
+            except Exception as e:
+                return self._json({"error": f"打开失败：{e}"}, 500)
+            return self._json({"ok": True})
 
         if path.startswith("/api/export/play/") or path.startswith("/api/export/reveal/"):
             want_play = path.startswith("/api/export/play/")

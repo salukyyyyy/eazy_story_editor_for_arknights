@@ -1,5 +1,5 @@
 import { S, UI, itemsOf, operatorName, nextFreeSlot, uid, curStep } from "./state.js";
-import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength } from "./api.js";
+import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength, exportAsset, pickFolder, openFolder } from "./api.js";
 import { showModal, closeModal } from "./modal.js";
 import { syncBgm, playSe, getAudioInfo } from "./audio.js";
 import { BASE_TEXT_STYLE } from "./richtext.js";
@@ -92,6 +92,106 @@ export function renderLibrary() {
   elBody.scrollTop = scroll;
 }
 
+
+let ctxMenuEl = null;
+
+function closeAssetMenu() {
+  if (ctxMenuEl) {
+    ctxMenuEl.remove();
+    ctxMenuEl = null;
+  }
+}
+
+function openAssetMenu(ev, item) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  closeAssetMenu();
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu";
+  const btn = document.createElement("button");
+  btn.textContent = "导出到文件夹…";
+  btn.onclick = () => {
+    closeAssetMenu();
+    openAssetExportModal(item);
+  };
+  menu.appendChild(btn);
+  document.body.appendChild(menu);
+  const w = menu.offsetWidth || 180;
+  const h = menu.offsetHeight || 40;
+  menu.style.left = `${Math.max(4, Math.min(ev.clientX, window.innerWidth - w - 8))}px`;
+  menu.style.top = `${Math.max(4, Math.min(ev.clientY, window.innerHeight - h - 8))}px`;
+  ctxMenuEl = menu;
+  setTimeout(() => {
+    const onDown = (e) => {
+      if (!menu.contains(e.target)) {
+        closeAssetMenu();
+        document.removeEventListener("pointerdown", onDown, true);
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+  }, 0);
+  const onKey = (e) => {
+    if (e.key === "Escape") {
+      closeAssetMenu();
+      document.removeEventListener("keydown", onKey);
+    }
+  };
+  document.addEventListener("keydown", onKey);
+}
+
+function openAssetExportModal(item) {
+  const display = item.display || item.logical || item.id;
+  const lastDir = localStorage.getItem("arkstory.exportDir") || "";
+  const body = `
+    <div class="hint">将「${escapeHtml(display)}」导出为原图 PNG 到指定文件夹；留空则导出到「图片\\ArkStory导出」。</div>
+    <div class="row"><label>文件夹</label><input id="asset-export-dir" style="flex:1" value="${escAttr(lastDir)}" placeholder="留空 = 图片\\ArkStory导出"></div>
+    <div class="row"><button class="small" id="asset-export-browse">选择文件夹…</button><span class="hint" id="asset-export-hint"></span></div>`;
+  const mask = showModal("导出素材", body, [
+    { label: "取消", onclick: closeModal },
+    { label: "导出", cls: "primary", onclick: doExport },
+  ]);
+  const input = mask.querySelector("#asset-export-dir");
+  const hint = mask.querySelector("#asset-export-hint");
+  const browse = mask.querySelector("#asset-export-browse");
+  browse.onclick = async () => {
+    browse.disabled = true;
+    hint.textContent = "正在打开文件夹选择框…";
+    try {
+      const res = await pickFolder();
+      if (res && res.dir) {
+        input.value = res.dir;
+        hint.textContent = "";
+      } else {
+        hint.textContent = res && res.cancelled ? "已取消选择" : "未选择文件夹";
+      }
+    } catch (e) {
+      hint.textContent = "无法打开系统选择框，请手动输入路径：" + e.message;
+    } finally {
+      browse.disabled = false;
+    }
+  };
+  async function doExport() {
+    hint.textContent = "正在导出…";
+    const dir = input.value.trim();
+    try {
+      const res = await exportAsset(item.id, dir);
+      if (dir) localStorage.setItem("arkstory.exportDir", dir);
+      const bodyEl = mask.querySelector(".m-body");
+      bodyEl.innerHTML = `<div class="hint">已导出：</div>
+        <div class="hint" style="word-break:break-all">${escapeHtml(res.file)}</div>
+        <div class="hint">${(res.size / 1024 / 1024).toFixed(2)} MB</div>`;
+      const foot = mask.querySelector(".m-foot");
+      const openBtn = document.createElement("button");
+      openBtn.textContent = "打开所在文件夹";
+      openBtn.onclick = () => openFolder(res.dir).catch((e) => UI.status("打开失败：" + e.message));
+      foot.insertBefore(openBtn, foot.firstChild);
+      UI.status("已导出素材：" + res.file);
+    } catch (e) {
+      hint.textContent = "导出失败：" + e.message;
+    }
+  }
+}
+
 function renderGrid(items, target) {
   if (!items.length) {
     elBody.innerHTML = `<div class="empty">没有匹配的素材</div>`;
@@ -107,6 +207,7 @@ function renderGrid(items, target) {
       <img loading="lazy" src="${thumbUrl(item.id)}" alt="">
       <div class="cap">${escapeHtml(item.display || item.logical)}</div>`;
     card.onclick = () => applyToStep(item, target);
+    card.oncontextmenu = (ev) => openAssetMenu(ev, item);
     grid.appendChild(card);
   }
   elBody.appendChild(grid);
@@ -171,6 +272,7 @@ function renderPortraitVariants(allItems, charId) {
     card.innerHTML = `<img loading="lazy" src="${thumbUrl(item.id)}" alt="">
       <div class="cap">${escapeHtml(item.display || item.logical)}</div>`;
     card.onclick = () => addPortrait(item);
+    card.oncontextmenu = (ev) => openAssetMenu(ev, item);
     grid.appendChild(card);
   }
   elBody.appendChild(grid);

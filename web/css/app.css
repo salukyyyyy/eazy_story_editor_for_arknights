@@ -2609,3 +2609,32 @@ a.btn-link:hover { background: #7d6026; }
 .timeline-body.tl-dragging .step-card { opacity: .55; }
 .tl-insert-line { position: fixed; width: 3px; background: var(--accent); border-radius: 2px; z-index: 9999;
   pointer-events: none; box-shadow: 0 0 8px rgba(232,179,75,.8); }
+
+
+/* 素材右键菜单 */
+.ctx-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 168px;
+  padding: 4px;
+  background: #1b2230;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e8eefc;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.ctx-menu button:hover {
+  background: rgba(232, 179, 75, 0.18);
+  color: #fff;
+}

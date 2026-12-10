@@ -40,3 +40,16 @@ export async function deleteCustom(id) {
 export async function setCustomLength(id, length) {
   try { return await postJSON("/api/custom/meta", { id, length }); } catch (e) { return null; }
 }
+
+
+export async function exportAsset(id, dir) {
+  return postJSON("/api/asset/export", { id, dir });
+}
+
+export async function pickFolder() {
+  return postJSON("/api/pick-folder", {});
+}
+
+export async function openFolder(dir) {
+  return postJSON("/api/open-folder", { dir });
+}
