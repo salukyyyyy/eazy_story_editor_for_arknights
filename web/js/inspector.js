@@ -1253,36 +1253,6 @@ function portraitEditor(step, p, idx) {
     xRow.appendChild(xHint);
     wrap.appendChild(xRow);
 
-    const animRow = document.createElement("div");
-    animRow.className = "row";
-    const animBtn = document.createElement("button");
-    animBtn.className = "small" + (p.anim ? " primary" : "");
-    animBtn.textContent = p.anim ? "关键帧动画（已设置）…" : "关键帧动画…";
-    animBtn.title = "拖动立绘后点「记录当前状态」，把位置/缩放存成关键帧";
-    animBtn.onclick = () => openAnimEditor("pt:" + p.key, p.anim, `立绘 ${idx + 1}`, (a) => {
-      p.anim = a;
-      UI.refresh();
-    }, {
-      base: (() => {
-        const k = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
-        return { x: p.x != null ? p.x : 960, y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k, scale: (p.scale || 1) * (p.baseScale || 1) };
-      })(),
-      capture: () => {
-        const k = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
-        return {
-          x: p.x != null ? p.x : 960,
-          y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k,
-          scale: (p.scale || 1) * (p.baseScale || 1),
-          alpha: p.alpha != null ? p.alpha : 1,
-        };
-      },
-    });
-    animRow.appendChild(animBtn);
-    const animHint = document.createElement("span");
-    animHint.className = "hint";
-    animHint.textContent = "拖动立绘后点「记录」生成关键帧";
-    animRow.appendChild(animHint);
-    wrap.appendChild(animRow);
   }
   const dimRow = document.createElement("div");
   dimRow.className = "row";
@@ -1341,7 +1311,21 @@ function portraitEditor(step, p, idx) {
   scaleRow.appendChild(scaleVal);
   wrap.appendChild(scaleRow);
   if (S.uiMode === "advanced") {
-    wrap.appendChild(animRow("动画（关键帧）", p.anim, "pt:" + p.key, (a) => { p.anim = a; }));
+    const k = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
+    const animOpts = (p.slot || "center") === "custom" ? {
+      base: {
+        x: p.x != null ? p.x : 960,
+        y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k,
+        scale: (p.scale || 1) * (p.baseScale || 1),
+      },
+      capture: () => ({
+        x: p.x != null ? p.x : 960,
+        y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k,
+        scale: (p.scale || 1) * (p.baseScale || 1),
+        alpha: p.alpha != null ? p.alpha : 1,
+      }),
+    } : undefined;
+    wrap.appendChild(animRow("动画（关键帧）", p.anim, "pt:" + p.key, (a) => { p.anim = a; }, animOpts));
   }
 
   return wrap;
@@ -1418,13 +1402,13 @@ async function replacePortraitAsset(step, p, newId) {
   UI.status(`已更换立绘：${label}（保留站位/姿态/表情/动画）`);
 }
 
-function animRow(label, anim, targetKey, save) {
+function animRow(label, anim, targetKey, save, opts) {
   const row = document.createElement("div");
   row.className = "row";
   const btn = document.createElement("button");
   btn.className = "small" + (anim ? " primary" : "");
   btn.textContent = anim ? `${label}（已设置）…` : `${label}…`;
-  btn.onclick = () => openAnimEditor(targetKey, anim, label, (a) => { save(a); UI.refresh(); });
+  btn.onclick = () => openAnimEditor(targetKey, anim, label, (a) => { save(a); UI.refresh(); }, opts || {});
   row.appendChild(btn);
   if (anim) {
     const del = document.createElement("button");
@@ -1436,30 +1420,65 @@ function animRow(label, anim, targetKey, save) {
   return row;
 }
 
+let animPanelEl = null;
+
+function closeAnimPanel() {
+  if (animPanelEl) {
+    animPanelEl.remove();
+    animPanelEl = null;
+  }
+}
+
 function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
+  closeAnimPanel();
   const anim = current
     ? JSON.parse(JSON.stringify(current))
     : (opts.capture
       ? { duration: 1, absolute: true, keys: [] }
       : { duration: 1, keys: [{ t: 0, x: 0, y: 0, scale: 1, alpha: 1 }, { t: 1, x: 0, y: 0, scale: 1, alpha: 1 }] });
-  const mask = showModal(
-    `动画制作 · ${label}`,
-    `<div class="row"><label>时长</label><input id="an-dur" type="number" min="0.1" max="10" step="0.1" value="${anim.duration}"><span class="hint">秒（播放时点击会锁定）</span></div>
-     <div id="an-keys" style="display:flex;flex-direction:column;gap:6px"></div>
-     <div class="row"><button id="an-add" class="small">＋ 关键帧</button><span id="an-count" class="hint"></span></div>
-     ${opts.capture ? `<div class="row"><label>记录</label><input id="an-rec-t" type="number" min="0" max="1" step="0.01" value="0" style="width:70px"><button id="an-record" class="small primary">记录当前状态</button><span class="hint">把立绘当前的位置 / 缩放 / 透明度存成一个关键帧</span></div>` : ""}
-     <div class="row" style="flex-wrap:wrap"><label>预设</label><button class="small" data-anpreset="shake">震动</button><button class="small" data-anpreset="zoom">缓慢推近</button><button class="small" data-anpreset="fade">淡入</button></div>
-     <div class="hint">时间 0~1；X/Y 为像素位移，缩放/透明度为倍率；关键帧数量不限。</div>`,
-    [
-      { label: "取消", onclick: closeModal },
-      { label: "预览", onclick: () => { UI.previewAnim(targetKey, JSON.parse(JSON.stringify(anim))); closeModal(); } },
-      { label: "保存", cls: "primary", onclick: () => { onSave(JSON.parse(JSON.stringify(anim))); closeModal(); } },
-    ]
-  );
-  const dur = mask.querySelector("#an-dur");
+  const panel = document.createElement("div");
+  panel.className = "anim-panel";
+  panel.id = "anim-panel";
+  panel.innerHTML = `
+    <div class="ap-head">
+      <span class="ap-title">动画制作 · ${escapeHtml(label)}</span>
+      <span class="ap-tip">${opts.capture ? "可在舞台上拖动立绘" : ""}</span>
+      <button class="ap-x" type="button" title="关闭">×</button>
+    </div>
+    <div class="ap-body">
+      <div class="row"><label>时长</label><input id="an-dur" type="number" min="0.1" max="10" step="0.1" value="${anim.duration}"><span class="hint">秒</span></div>
+      ${opts.capture ? `<div class="row"><label>记录</label><input id="an-rec-t" type="number" min="0" max="1" step="0.01" value="0" style="width:64px"><button id="an-record" class="small primary" type="button">记录当前状态</button></div>
+      <div class="hint">先拖舞台上的立绘调整位置/缩放，再点「记录当前状态」写入关键帧。</div>` : ""}
+      <div id="an-keys" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="row"><button id="an-add" class="small" type="button">＋ 关键帧</button><span id="an-count" class="hint"></span></div>
+      <div class="row" style="flex-wrap:wrap"><label>预设</label><button class="small" type="button" data-anpreset="shake">震动</button><button class="small" type="button" data-anpreset="zoom">缓慢推近</button><button class="small" type="button" data-anpreset="fade">淡入</button></div>
+      <div class="hint">时间 0~1；X/Y 为画布像素；缩放/透明度为倍率。</div>
+    </div>
+    <div class="ap-foot">
+      <button id="ap-preview" type="button">预览</button>
+      <button id="ap-save" class="primary" type="button">保存</button>
+      <button id="ap-close" type="button">关闭</button>
+    </div>`;
+  document.body.appendChild(panel);
+  animPanelEl = panel;
+  const pr = panel.getBoundingClientRect();
+  panel.style.left = `${Math.max(12, window.innerWidth - pr.width - 24)}px`;
+  panel.style.top = "84px";
+
+  panel.querySelector(".ap-x").onclick = closeAnimPanel;
+  panel.querySelector("#ap-close").onclick = closeAnimPanel;
+  panel.querySelector("#ap-save").onclick = () => {
+    onSave(JSON.parse(JSON.stringify(anim)));
+    closeAnimPanel();
+  };
+  panel.querySelector("#ap-preview").onclick = () => {
+    UI.previewAnim(targetKey, JSON.parse(JSON.stringify(anim)));
+  };
+
+  const dur = panel.querySelector("#an-dur");
   dur.oninput = () => { anim.duration = Math.max(0.1, parseFloat(dur.value) || 1); };
-  const keysBox = mask.querySelector("#an-keys");
-  const count = mask.querySelector("#an-count");
+  const keysBox = panel.querySelector("#an-keys");
+  const count = panel.querySelector("#an-count");
   function renderKeys() {
     keysBox.innerHTML = "";
     anim.keys.sort((a, b) => (a.t || 0) - (b.t || 0));
@@ -1468,14 +1487,14 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
       row.className = "row";
       row.style.gap = "4px";
       const tag = document.createElement("span");
-      tag.style.cssText = "flex:0 0 34px;font-size:11px;color:#8b93a3";
+      tag.style.cssText = "flex:0 0 30px;font-size:11px;color:#8b93a3";
       tag.textContent = `#${i + 1}`;
       row.appendChild(tag);
       const fields = [
         ["t", "t", 0, 1, 0.01, k.t ?? 0],
-        ["x", "X", -400, 400, 1, k.x ?? 0],
-        ["y", "Y", -400, 400, 1, k.y ?? 0],
-        ["scale", "缩放", 0.2, 3, 0.01, k.scale ?? 1],
+        ["x", "X", 0, 1920, 1, k.x ?? 0],
+        ["y", "Y", -1080, 1080, 1, k.y ?? 0],
+        ["scale", "缩放", 0.05, 8, 0.01, k.scale ?? 1],
         ["alpha", "透明", 0, 1, 0.01, k.alpha ?? 1],
       ];
       for (const [prop, ph, min, max, step, val] of fields) {
@@ -1487,13 +1506,14 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
         inp.max = max;
         inp.step = step;
         inp.value = val;
-        inp.style.width = "58px";
+        inp.style.width = "52px";
         inp.style.padding = "3px 4px";
         inp.oninput = () => { k[prop] = parseFloat(inp.value) || 0; };
         row.appendChild(inp);
       }
       const del = document.createElement("button");
       del.className = "small danger";
+      del.type = "button";
       del.textContent = "×";
       del.onclick = () => { anim.keys.splice(i, 1); renderKeys(); };
       row.appendChild(del);
@@ -1502,20 +1522,19 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
     count.textContent = `${anim.keys.length} 个关键帧（${anim.duration}s）`;
   }
   renderKeys();
-  mask.querySelector("#an-add").onclick = () => {
+  panel.querySelector("#an-add").onclick = () => {
     anim.keys.push({ t: 1, x: 0, y: 0, scale: 1, alpha: 1 });
     renderKeys();
   };
-  mask.querySelectorAll("[data-anpreset]").forEach((b) => {
+  panel.querySelectorAll("[data-anpreset]").forEach((b) => {
     b.onclick = () => { applyAnimPreset(b.dataset.anpreset, anim); dur.value = anim.duration; renderKeys(); };
   });
-  const recBtn = mask.querySelector("#an-record");
+  const recBtn = panel.querySelector("#an-record");
   if (recBtn && typeof opts.capture === "function") {
     recBtn.onclick = () => {
-      const tInp = mask.querySelector("#an-rec-t");
+      const tInp = panel.querySelector("#an-rec-t");
       const tv = Math.max(0, Math.min(1, parseFloat(tInp.value) || 0));
       const state = opts.capture() || {};
-      // 旧的关键帧若还是「相对」语义，先按打开动画器时的基础状态换算成绝对状态
       if (!anim.absolute && opts.base) {
         anim.keys = (anim.keys || []).map((k) => ({
           t: k.t || 0,
@@ -1537,6 +1556,25 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
       renderKeys();
     };
   }
+
+  // 面板可拖动
+  const head = panel.querySelector(".ap-head");
+  let drag = null;
+  head.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    const r = panel.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { head.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const r = panel.getBoundingClientRect();
+    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - r.width, e.clientX - drag.dx))}px`;
+    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, e.clientY - drag.dy))}px`;
+  });
+  head.addEventListener("pointerup", () => { drag = null; });
+  head.addEventListener("pointercancel", () => { drag = null; });
 }
 
 function applyAnimPreset(kind, anim) {
