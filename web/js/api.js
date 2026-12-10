@@ -58,3 +58,8 @@ export async function openFolder(dir) {
 export async function exportPortraits(ids, dir, root) {
   return postJSON("/api/portrait/export", { ids, dir, root });
 }
+
+
+export async function setCustomStage(id, y, scale) {
+  return postJSON("/api/custom/meta", { id, stage: { y, scale } });
+}

@@ -170,12 +170,17 @@ def add(cat: str, filename: str, data: bytes) -> dict:
     return item
 
 
-def update_meta(item_id: str, length: float | None = None) -> dict | None:
+def update_meta(item_id: str, length: float | None = None, stage: dict | None = None) -> dict | None:
     items = _load()
     for it in items:
         if it.get("id") == item_id:
             if length and length > 0:
                 it["length"] = round(float(length), 3)
+            if isinstance(stage, dict):
+                if stage.get("y") is not None:
+                    it["stage_y"] = round(float(stage["y"]), 1)
+                if stage.get("scale") is not None:
+                    it["stage_scale"] = round(max(0.05, min(5.0, float(stage["scale"]))), 4)
             _save(items)
             return it
     return None

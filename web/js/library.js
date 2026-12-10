@@ -1,6 +1,7 @@
 import { S, UI, itemsOf, operatorName, nextFreeSlot, uid, curStep } from "./state.js";
 import { thumbUrl, getJSON, uploadCustom, deleteCustom, setCustomLength, exportAsset, exportPortraits, pickFolder, openFolder } from "./api.js";
 import { showModal, closeModal } from "./modal.js";
+import { openImagePlacementModal } from "./placement.js";
 import { syncBgm, playSe, getAudioInfo } from "./audio.js";
 import { BASE_TEXT_STYLE } from "./richtext.js";
 
@@ -656,10 +657,17 @@ function applyCustomItem(item) {
   const step = curStep();
   if (!step) return;
   if (item.cat === "background") {
-    step.bg = { id: item.id, display: item.display, logical: item.logical };
+    step.bg = {
+      id: item.id, display: item.display, logical: item.logical,
+      baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
+    };
   } else if (item.cat === "cg") {
-    step.cg = { id: item.id, display: item.display, logical: item.logical };
+    step.cg = {
+      id: item.id, display: item.display, logical: item.logical,
+      baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
+    };
   } else if (item.cat === "portrait") {
+    const k = 1920 / 1280;
     const p = {
       key: uid("pt"),
       assetId: item.id,
@@ -669,6 +677,9 @@ function applyCustomItem(item) {
       x: 0,
       y: 0,
       scale: 1,
+      baseScale: Number(item.stage_scale) || 1,
+      offsetY: 0,
+      baseOffsetY: (Number(item.stage_y) || 0) / k,
       flip: false,
       layer: step.portraits.length,
     };
@@ -773,6 +784,7 @@ function openCustomImport() {
         if (btn) { btn.disabled = true; btn.textContent = "导入中…"; }
         let ok = 0;
         const errors = [];
+        const imageItems = [];
         for (let i = 0; i < files.length; i++) {
           const f = files[i];
           if (msg) msg.textContent = `正在导入 ${i + 1}/${files.length}：${f.name}`;
@@ -784,6 +796,9 @@ function openCustomImport() {
               if (it.cat === "bgm" || it.cat === "se") {
                 if (!it.length) measureAudioLength(it);
               }
+              if (it.cat === "background" || it.cat === "cg" || it.cat === "portrait") {
+                imageItems.push(it);
+              }
             }
           } catch (e) {
             errors.push(`${f.name}: ${e.message}`);
@@ -794,6 +809,18 @@ function openCustomImport() {
         UI.status(`自定义素材导入完成：${ok} 个`);
         if (btn) { btn.disabled = false; btn.textContent = "继续导入"; }
         if (S.libTab === "custom") renderLibrary();
+        if (imageItems.length) {
+          closeModal();
+          let qi = 0;
+          const next = () => {
+            if (qi >= imageItems.length) {
+              UI.status(`图片素材摆放完成：${imageItems.length} 个`);
+              return;
+            }
+            openImagePlacementModal(imageItems[qi++], next);
+          };
+          next();
+        }
       },
     },
   ]);

@@ -659,7 +659,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/custom/meta":
             body = self._read_json_body()
-            it = custom.update_meta(str(body.get("id") or ""), body.get("length"))
+            it = custom.update_meta(str(body.get("id") or ""), body.get("length"), body.get("stage"))
             return self._json({"ok": bool(it), "item": it})
 
         if path == "/api/custom/delete":

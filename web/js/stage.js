@@ -392,7 +392,7 @@ export class Stage {
       ctx.scale(anim.scale || 1, anim.scale || 1);
       ctx.translate(-W / 2, -H / 2);
     }
-    drawCover(ctx, this.bgImg, W, H);
+    drawCover(ctx, this.bgImg, W, H, (step.bg.scale || 1) * (step.bg.baseScale || 1), (step.bg.y || 0) + (step.bg.baseY || 0));
     ctx.restore();
   }
 
@@ -435,8 +435,42 @@ export class Stage {
       ctx.scale(anim.scale || 1, anim.scale || 1);
       ctx.translate(-W / 2, -H / 2);
     }
-    drawCover(ctx, this.cgImg, W, H);
+    drawCover(ctx, this.cgImg, W, H, (step.cg.scale || 1) * (step.cg.baseScale || 1), (step.cg.y || 0) + (step.cg.baseY || 0));
     ctx.restore();
+  }
+
+  /** 主舞台命中测试：返回鼠标位置下最上层的自定义站位立绘。 */
+  hitPortrait(cx, cy) {
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const k = W / 1280;
+    const step = curStep();
+    if (!step) return null;
+    const sorted = [...step.portraits].sort((a, b) => (b.layer || 0) - (a.layer || 0));
+    for (const p of sorted) {
+      if (p.slot !== "custom") continue;
+      const data = portraitDataSync(p.assetId);
+      if (!data) continue;
+      const g = data.groups[p.groupIndex || 0];
+      if (!g) continue;
+      const item = findItem(p.assetId);
+      const layout = item && item.layout ? item.layout : null;
+      const scale = (p.scale || 1) * (p.baseScale || 1);
+      const boxW = (layout && layout.size ? layout.size.x : 1024) * k * scale;
+      const boxH = (layout && layout.size ? layout.size.y : 1024) * k * scale;
+      const centerX = p.x != null ? p.x : W / 2;
+      const left = centerX - boxW / 2 + ((layout && layout.pos ? layout.pos.x : 0) || 0) * k;
+      const top = H - boxH / 2 - ((layout && layout.pos ? layout.pos.y : 0) || 0) * k + ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k;
+      const iw = (g.body && g.body.width) || 1024;
+      const ih = (g.body && g.body.height) || 1024;
+      const fit = Math.min(boxW / iw, boxH / ih);
+      const dw = iw * fit;
+      const dh = ih * fit;
+      const dx = left + (boxW - dw) / 2;
+      const dy = top + (boxH - dh);
+      if (cx >= dx && cx <= dx + dw && cy >= dy && cy <= dy + dh) return p;
+    }
+    return null;
   }
 
   async drawPortraits(step, elapsed, gray = 0) {
@@ -482,14 +516,21 @@ export class Stage {
       }
       // 手动覆盖：p.dim === true 强制暗色，false 强制亮色，未设置则跟随默认
       const dim = p.dim === true ? true : p.dim === false ? false : autoDim;
-      let alpha = p.alpha != null ? p.alpha : 1;
-      if (anim) alpha *= anim.alpha ?? 1;
+      // absolute=true 的关键帧记录的是画布绝对状态（x=中心、y=纵向像素、scale=倍率）
+      const absolute = !!(anim && anim.absolute);
+      const animX = absolute ? 0 : (anim ? anim.x || 0 : 0);
+      const animY = anim ? anim.y || 0 : 0;
+      let alpha = absolute ? (anim.alpha != null ? anim.alpha : 1) : (p.alpha != null ? p.alpha : 1);
+      if (!absolute && anim) alpha *= anim.alpha ?? 1;
       const item = findItem(p.assetId);
       const layout = item && item.layout ? item.layout : null;
-      const scale = (p.scale || 1) * (anim ? anim.scale || 1 : 1);
-      const centerX = p.slot === "custom" && p.x
-        ? p.x
-        : W / 2 + (p.slot === "left" ? -200 : p.slot === "right" ? 200 : 0) * k;
+      const baseScale = p.baseScale || 1;
+      const scale = absolute ? (anim.scale != null ? anim.scale : 1)
+        : (p.scale || 1) * baseScale * (anim ? anim.scale || 1 : 1);
+      const centerX = absolute ? (anim.x != null ? anim.x : W / 2)
+        : (p.slot === "custom" && p.x
+          ? p.x
+          : W / 2 + (p.slot === "left" ? -200 : p.slot === "right" ? 200 : 0) * k);
       let boxW;
       let boxH;
       let left;
@@ -497,17 +538,19 @@ export class Stage {
       if (layout && layout.size && layout.pos) {
         boxW = layout.size.x * k * scale;
         boxH = layout.size.y * k * scale;
-        left = centerX - boxW / 2 + (layout.pos.x || 0) * k + (anim ? anim.x || 0 : 0);
-        top = H - boxH / 2 - (layout.pos.y || 0) * k + (anim ? anim.y || 0 : 0);
+        left = centerX - boxW / 2 + (layout.pos.x || 0) * k + animX;
+        top = H - boxH / 2 - (layout.pos.y || 0) * k + animY;
       } else {
         // upstream FALLBACK_GEOMETRY: 1024×1024, pos 0,0
         boxW = 1024 * k * scale;
         boxH = 1024 * k * scale;
-        left = centerX - boxW / 2 + (anim ? anim.x || 0 : 0);
-        top = H - boxH / 2 + (anim ? anim.y || 0 : 0);
+        left = centerX - boxW / 2 + animX;
+        top = H - boxH / 2 + animY;
       }
-      left += (p.offsetX || 0) * k;
-      top += (p.offsetY || 0) * k;
+      if (!absolute) {
+        left += (p.offsetX || 0) * k;
+        top += ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k;
+      }
       let bodyImg = null;
       let faceImg = null;
       try {
@@ -1139,9 +1182,9 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-function drawCover(ctx, img, W, H) {
-  const s = Math.max(W / img.width, H / img.height);
+function drawCover(ctx, img, W, H, scale = 1, offsetY = 0) {
+  const s = Math.max(W / img.width, H / img.height) * (scale || 1);
   const dw = img.width * s;
   const dh = img.height * s;
-  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2 + (offsetY || 0), dw, dh);
 }

@@ -1249,9 +1249,40 @@ function portraitEditor(step, p, idx) {
     xRow.appendChild(xInp);
     const xHint = document.createElement("span");
     xHint.className = "hint";
-    xHint.textContent = "舞台横向坐标 0–1920（960 为正中央）";
+    xHint.textContent = "舞台横向坐标 0–1920（960 为正中央）；可直接在主舞台拖动立绘";
     xRow.appendChild(xHint);
     wrap.appendChild(xRow);
+
+    const animRow = document.createElement("div");
+    animRow.className = "row";
+    const animBtn = document.createElement("button");
+    animBtn.className = "small" + (p.anim ? " primary" : "");
+    animBtn.textContent = p.anim ? "关键帧动画（已设置）…" : "关键帧动画…";
+    animBtn.title = "拖动立绘后点「记录当前状态」，把位置/缩放存成关键帧";
+    animBtn.onclick = () => openAnimEditor("pt:" + p.key, p.anim, `立绘 ${idx + 1}`, (a) => {
+      p.anim = a;
+      UI.refresh();
+    }, {
+      base: (() => {
+        const k = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
+        return { x: p.x != null ? p.x : 960, y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k, scale: (p.scale || 1) * (p.baseScale || 1) };
+      })(),
+      capture: () => {
+        const k = (S.stage && S.stage.canvas ? S.stage.canvas.width : 1920) / 1280;
+        return {
+          x: p.x != null ? p.x : 960,
+          y: ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k,
+          scale: (p.scale || 1) * (p.baseScale || 1),
+          alpha: p.alpha != null ? p.alpha : 1,
+        };
+      },
+    });
+    animRow.appendChild(animBtn);
+    const animHint = document.createElement("span");
+    animHint.className = "hint";
+    animHint.textContent = "拖动立绘后点「记录」生成关键帧";
+    animRow.appendChild(animHint);
+    wrap.appendChild(animRow);
   }
   const dimRow = document.createElement("div");
   dimRow.className = "row";
@@ -1405,15 +1436,18 @@ function animRow(label, anim, targetKey, save) {
   return row;
 }
 
-function openAnimEditor(targetKey, current, label, onSave) {
+function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
   const anim = current
     ? JSON.parse(JSON.stringify(current))
-    : { duration: 1, keys: [{ t: 0, x: 0, y: 0, scale: 1, alpha: 1 }, { t: 1, x: 0, y: 0, scale: 1, alpha: 1 }] };
+    : (opts.capture
+      ? { duration: 1, absolute: true, keys: [] }
+      : { duration: 1, keys: [{ t: 0, x: 0, y: 0, scale: 1, alpha: 1 }, { t: 1, x: 0, y: 0, scale: 1, alpha: 1 }] });
   const mask = showModal(
     `动画制作 · ${label}`,
     `<div class="row"><label>时长</label><input id="an-dur" type="number" min="0.1" max="10" step="0.1" value="${anim.duration}"><span class="hint">秒（播放时点击会锁定）</span></div>
      <div id="an-keys" style="display:flex;flex-direction:column;gap:6px"></div>
      <div class="row"><button id="an-add" class="small">＋ 关键帧</button><span id="an-count" class="hint"></span></div>
+     ${opts.capture ? `<div class="row"><label>记录</label><input id="an-rec-t" type="number" min="0" max="1" step="0.01" value="0" style="width:70px"><button id="an-record" class="small primary">记录当前状态</button><span class="hint">把立绘当前的位置 / 缩放 / 透明度存成一个关键帧</span></div>` : ""}
      <div class="row" style="flex-wrap:wrap"><label>预设</label><button class="small" data-anpreset="shake">震动</button><button class="small" data-anpreset="zoom">缓慢推近</button><button class="small" data-anpreset="fade">淡入</button></div>
      <div class="hint">时间 0~1；X/Y 为像素位移，缩放/透明度为倍率；关键帧数量不限。</div>`,
     [
@@ -1475,6 +1509,34 @@ function openAnimEditor(targetKey, current, label, onSave) {
   mask.querySelectorAll("[data-anpreset]").forEach((b) => {
     b.onclick = () => { applyAnimPreset(b.dataset.anpreset, anim); dur.value = anim.duration; renderKeys(); };
   });
+  const recBtn = mask.querySelector("#an-record");
+  if (recBtn && typeof opts.capture === "function") {
+    recBtn.onclick = () => {
+      const tInp = mask.querySelector("#an-rec-t");
+      const tv = Math.max(0, Math.min(1, parseFloat(tInp.value) || 0));
+      const state = opts.capture() || {};
+      // 旧的关键帧若还是「相对」语义，先按打开动画器时的基础状态换算成绝对状态
+      if (!anim.absolute && opts.base) {
+        anim.keys = (anim.keys || []).map((k) => ({
+          t: k.t || 0,
+          x: (opts.base.x || 0) + (k.x || 0),
+          y: (opts.base.y || 0) + (k.y || 0),
+          scale: (opts.base.scale != null ? opts.base.scale : 1) * (k.scale != null ? k.scale : 1),
+          alpha: k.alpha != null ? k.alpha : 1,
+        }));
+      }
+      anim.absolute = true;
+      anim.keys = (anim.keys || []).filter((k) => Math.abs((k.t || 0) - tv) > 0.001);
+      anim.keys.push({
+        t: tv,
+        x: Number(state.x) || 0,
+        y: Number(state.y) || 0,
+        scale: state.scale != null ? Number(state.scale) : 1,
+        alpha: state.alpha != null ? Number(state.alpha) : 1,
+      });
+      renderKeys();
+    };
+  }
 }
 
 function applyAnimPreset(kind, anim) {

@@ -192,6 +192,53 @@ async function init() {
   initLibrary();
   bindButtons();
   $("stage").addEventListener("click", onStageClick);
+  // 自定义站位立绘：编辑态在主舞台上直接拖动，松开后保存
+  let portraitDrag = null;
+  function onStagePointerDown(e) {
+    if (S.playing || e.button !== 0) return;
+    const el = $("stage");
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (el.width / Math.max(1, rect.width));
+    const y = (e.clientY - rect.top) * (el.height / Math.max(1, rect.height));
+    const p = S.stage.hitPortrait(x, y);
+    if (!p) return;
+    e.preventDefault();
+    portraitDrag = {
+      p,
+      id: e.pointerId,
+      el,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX: p.x != null ? p.x : 960,
+      baseOffset: p.offsetY || 0,
+    };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    setStatus("拖动立绘调整位置，松开鼠标保存");
+  }
+  function onStagePointerMove(e) {
+    if (!portraitDrag || e.pointerId !== portraitDrag.id) return;
+    const d = portraitDrag;
+    const rect = d.el.getBoundingClientRect();
+    const dx = (e.clientX - d.startX) * (d.el.width / Math.max(1, rect.width));
+    const dy = (e.clientY - d.startY) * (d.el.height / Math.max(1, rect.height));
+    const k = d.el.width / 1280;
+    d.p.x = Math.round(Math.max(0, Math.min(d.el.width, d.baseX + dx)));
+    d.p.offsetY = Math.round((d.baseOffset + dy / k) * 10) / 10;
+    S.stage.render();
+  }
+  function onStagePointerUp(e) {
+    if (!portraitDrag) return;
+    const d = portraitDrag;
+    portraitDrag = null;
+    try { d.el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    UI.refresh();
+    setStatus(`已保存立绘位置：X ${Math.round(d.p.x)}，纵向 ${d.p.offsetY}`);
+  }
+  $("stage").addEventListener("pointerdown", onStagePointerDown);
+  $("stage").addEventListener("pointermove", onStagePointerMove);
+  $("stage").addEventListener("pointerup", onStagePointerUp);
+  $("stage").addEventListener("pointercancel", onStagePointerUp);
+
   window.addEventListener("keydown", (e) => {
     const inText = e.target.matches("input,textarea,select,[contenteditable='true']");
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !inText) {
