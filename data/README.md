@@ -9,6 +9,7 @@
 | `plugin_asset_tags.json` | 背景 / CG / 立绘 / BGM / SE 的中文标签与检索串（标签显示在素材库文件名之前） |
 | `plugin_portrait_emotions.json` | 立绘包 → 姿态组 → sprite 名 → 13 核心情绪中文标签 |
 | `plugin_se_bundles.json` | SE 音效包级聚合（包内音效的类别/检索串，用于 `avg_se_*` 包的搜索） |
+| `plugin_online_assets.json` | 本地未解包的背景/CG → PRTS 在线 URL；编辑器按需下载并缓存到 `cache/online/` |
 | `plugin_portrait_names.json` | 立绘包 → 实装名 / 角色别名 / 剧本旁证 / charId（旧映射，搜索仍使用实装名） |
 | `plugin_expr_map.json` | 表情 sprite → 姿态/表情下标与情绪（旧子集，现由 emotions 表为主） |
 | `plugin_portrait_layouts.json` | 立绘包舞台几何（pos/size/bodySprite） |
@@ -36,3 +37,5 @@ python tools/build_upstream_tags.py --raw-dir <上游 data/generated 与 data/ov
 ```
 
 生成脚本只读取上述 JSON，不包含任何素材本体或剧情文本。
+
+> `plugin_online_assets.json` 只含在线 URL，不含图片；编辑器首次访问在线素材时下载到本机缓存，之后离线可用。

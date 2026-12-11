@@ -238,6 +238,43 @@ def save(catalog: dict) -> None:
         json.dump(catalog, f, ensure_ascii=False)
 
 
+
+
+_ONLINE_PATH = Path(__file__).resolve().parent.parent / "data" / "plugin_online_assets.json"
+
+
+def _augment_online(data: dict) -> dict:
+    """把上游在线目录中本地未解包的背景/CG 作为在线素材补进目录。"""
+    try:
+        with open(_ONLINE_PATH, encoding="utf-8") as f:
+            online = json.load(f)
+    except Exception:
+        return data
+    items = data.get("items")
+    if items is None:
+        return data
+    existing = {(i.get("cat"), i.get("logical")) for i in items}
+    added = 0
+    for cat, entries in online.items():
+        for logical, url in entries.items():
+            if (cat, logical) in existing:
+                continue
+            item_id = "on" + hashlib.md5(f"online|{cat}|{logical}".encode("utf-8")).hexdigest()[:10]
+            items.append({
+                "id": item_id,
+                "cat": cat,
+                "logical": logical,
+                "display": logical,
+                "online": url,
+                "size": 0,
+                "layer": "online",
+            })
+            existing.add((cat, logical))
+            added += 1
+    data["online_added"] = added
+    return data
+
+
 def load(force: bool = False, game_dir: str | None = None) -> dict:
     global _CATALOG
     if not force and _CATALOG is not None and (not game_dir or _CATALOG.get("game_dir") == game_dir):
@@ -247,6 +284,7 @@ def load(force: bool = False, game_dir: str | None = None) -> dict:
             with open(config.CATALOG_PATH, encoding="utf-8") as f:
                 data = json.load(f)
             if not game_dir or data.get("game_dir") == game_dir:
+                _augment_online(data)
                 _CATALOG = data
                 return data
         except Exception:
@@ -256,6 +294,7 @@ def load(force: bool = False, game_dir: str | None = None) -> dict:
     from . import names as names_mod
     data = build(game_dir, names_mod.load_names())
     save(data)
+    _augment_online(data)
     _CATALOG = data
     return data
 

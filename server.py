@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from arkstory import bundle, catalog, config, custom, exporter, extract, importer, names, portrait_export, project, ui_assets  # noqa: E402
+from arkstory import bundle, catalog, config, custom, exporter, extract, importer, names, online, portrait_export, project, ui_assets  # noqa: E402
 
 EXPORT_ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
 
@@ -154,6 +154,9 @@ def _tagged_item(item: dict) -> dict:
     out["search"] = entry.get("search") or ""
     if entry.get("name"):
         out["tag_name"] = entry["name"]
+    if item.get("online"):
+        out["tags"] = list(out["tags"]) + ["在线"]
+        out["search"] = (out["search"] + " 在线 online").strip()
     return out
 
 
@@ -553,6 +556,11 @@ class Handler(BaseHTTPRequestHandler):
                 if tpath:
                     return self._png(tpath.read_bytes())
                 return self._json({"error": "asset not found"}, 404)
+            if item.get("online"):
+                try:
+                    return self._png(online.thumb_bytes(item))
+                except Exception:
+                    return self._json({"error": "在线缩略图获取失败", "online": item.get("online")}, 502)
             return self._png(extract.thumb(item))
 
         if path.startswith("/api/full/"):
@@ -565,6 +573,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, cpath.read_bytes(), citem.get("mime") or "application/octet-stream",
                                       cache="max-age=86400")
                 return self._json({"error": "asset not found"}, 404)
+            if item.get("online"):
+                try:
+                    return self._png(online.full_bytes(item))
+                except Exception:
+                    return self._json({"error": "在线素材获取失败", "online": item.get("online")}, 502)
             return self._png(extract.full(item))
 
         if path.startswith("/api/tex/"):
@@ -905,7 +918,7 @@ class Handler(BaseHTTPRequestHandler):
             citem = None if item else custom.get(cid)
             if item:
                 try:
-                    data = extract.full(item)
+                    data = online.full_bytes(item) if item.get("online") else extract.full(item)
                 except Exception as e:
                     return self._json({"error": f"导出失败：{e}"}, 500)
                 base = _safe_export_name(item.get("display") or item.get("logical"), cid)
