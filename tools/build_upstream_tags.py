@@ -333,10 +333,21 @@ def main():
         del bucket["cats"]
     (out / "plugin_se_bundles.json").write_text(json.dumps(se_bundles, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
+    # ---- 在线素材（本地未解包的背景/CG 走 PRTS 在线 URL，按需缓存） ----
+    online = {"background": {}, "cg": {}}
+    for bid, entry in (backgrounds.get("backgrounds") or {}).items():
+        if entry.get("online"):
+            online["background"][bid] = entry["online"]
+    for cid, entry in (cgs.get("cgs") or {}).items():
+        if entry.get("online"):
+            online["cg"][cid] = entry["online"]
+    (out / "plugin_online_assets.json").write_text(json.dumps(online, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
     (out / "plugin_asset_tags.json").write_text(json.dumps(tags, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out / "plugin_portrait_emotions.json").write_text(json.dumps(emotions, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("asset_tags:", len(tags["portrait"]), "portrait,", len(tags["background"]), "bg,", len(tags["cg"]), "cg,", len(tags["bgm"]), "bgm,", len(tags["se"]), "se")
     print("emotions:", len(emotions), "packs")
+    print("online:", len(online["background"]), "bg,", len(online["cg"]), "cg")
     print("sizes:", (out / 'plugin_asset_tags.json').stat().st_size, (out / 'plugin_portrait_emotions.json').stat().st_size)
 
 
