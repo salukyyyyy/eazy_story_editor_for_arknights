@@ -20,6 +20,13 @@ import json
 import re
 from pathlib import Path
 
+# 上游映射的本地人工修正：上游把剧情立绘 avg_doc_1 误并到彩虹六号联动干员
+# char_4125_rdoc（医生 / Doc），但 avg_doc_1 实际是“博士”的剧情立绘。
+# 这里只修正展示名/检索，不影响其它立绘。
+LOCAL_NAME_FIXES = {
+    "avg_doc_1": {"name": "博士", "canonicalName": "博士", "charId": None},
+}
+
 ROLE_CN = {
     "operator": "干员",
     "story_default": "剧情默认",
@@ -153,7 +160,10 @@ def main():
 
     # ---- 立绘：实装名（不用 alias）、状态、种族/地域/时期 ----
     for pid, entry in char_map.items():
-        name = clean(entry.get("name"))
+        fix = LOCAL_NAME_FIXES.get(pid) or {}
+        name = clean(fix.get("name")) or clean(entry.get("name"))
+        char_id = fix.get("charId", entry.get("charId")) if "charId" in fix else entry.get("charId")
+        canonical = clean(fix.get("canonicalName")) or clean(entry.get("canonicalName"))
         role = ROLE_CN.get(entry.get("packRole") or "", None)
         state = clean(entry.get("stateLabel"))
         if not state:
@@ -177,7 +187,7 @@ def main():
         if not name and entry.get("archetypeTags"):
             tag_list += list(entry.get("archetypeTags") or [])[:2]
         tag_list = uniq(tag_list)[:7]
-        search = " ".join(uniq(tag_list + [pid, clean(entry.get("logical")), clean(entry.get("charId")), clean(entry.get("canonicalName"))])).lower()
+        search = " ".join(uniq(tag_list + [pid, clean(entry.get("logical")), clean(char_id), canonical])).lower()
         tags["portrait"][pid] = {
             "name": name,
             "tags": tag_list,

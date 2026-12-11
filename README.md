@@ -60,6 +60,7 @@
 - **在线素材**：`plugin_online_assets.json` 中的 URL 指向 `torappu.prts.wiki` 的公开资源；首次查看/使用时由本机下载到 `cache/online/`，不会随本仓库或 Release 分发。
 - **许可**：上游代码为 **GPL-3.0-only**，上游 `data/` 元数据与标签沿用 **CC BY-NC-SA 4.0**（非商业使用）；本项目代码整体以 GPL-3.0 发布，`data/` 派生索引沿用 CC BY-NC-SA 4.0。
 - **版权**：《明日方舟》及其全部美术、音频、剧情文本版权归 **鹰角网络（Hypergryph）** 所有；本项目为非官方同人工具，与鹰角无关联，不附带任何游戏素材。
+- **本地人工修正**：上游 `character_catalog.json` 把剧情立绘 `avg_doc_1` 误并到彩虹六号联动干员 `char_4125_rdoc`（医生 / Doc），但该立绘实际是**博士**；本项目已在 `tools/build_upstream_tags.py` 的 `LOCAL_NAME_FIXES` 中修正，标签与检索显示为「博士」，不再关联 `char_4125_rdoc`。
 
 上游仓库：**<https://github.com/TonyDG233/ST_Ark_StoryPlayer>**
 （SillyTavern 插件下载与使用说明见其 README；本编辑器只是它的「离线编辑 + 导出」配套工具，两者可同时使用，数据互不影响。）

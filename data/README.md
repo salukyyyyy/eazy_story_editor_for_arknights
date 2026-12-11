@@ -39,3 +39,8 @@ python tools/build_upstream_tags.py --raw-dir <上游 data/generated 与 data/ov
 生成脚本只读取上述 JSON，不包含任何素材本体或剧情文本。
 
 > `plugin_online_assets.json` 只含在线 URL，不含图片；编辑器首次访问在线素材时下载到本机缓存，之后离线可用。
+
+
+## 本地人工修正
+
+- `avg_doc_1`：上游 `character_catalog.json` 误把它并到彩虹六号联动干员 `char_4125_rdoc`（医生 / Doc），实际是**博士**的剧情立绘。本项目在 `tools/build_upstream_tags.py` 的 `LOCAL_NAME_FIXES` 中改为「博士」，并移除错误的 `char_4125_rdoc` 检索关联；`plugin_portrait_names.json` 同步修正。

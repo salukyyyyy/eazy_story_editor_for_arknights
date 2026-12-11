@@ -6394,10 +6394,10 @@
 "charId": "char_4125_rdoc"
 },
 "avg_doc_1": {
-"name": "医生",
+"name": "博士",
 "aliases": [],
 "observed": [],
-"charId": "char_4125_rdoc"
+"charId": null
 },
 "char_143_ghost": {
 "name": "幽灵鲨",
