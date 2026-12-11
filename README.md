@@ -13,9 +13,70 @@
 
 ---
 
+## 来源与致谢（重要）
+
+本项目的**演出语义、资源约定、多个渲染实现与素材元数据**大量参考并移植自
+**[TonyDG233 / ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer)** ——
+一个运行在 SillyTavern 里的零侵入《明日方舟》剧情播放器（AI 把纯文本编排成舞台 IR）。
+没有它就不存在本编辑器，特此致谢。
+
+### 实现参考
+
+| 本项目的部分 | 对应上游实现 |
+| --- | --- |
+| 插件工程导入格式与转换规则（`StageScript` / `ExportBundle` / 侧挂归档 `ark_stage_*.json`） | `src/core/ir/schema.ts`、`src/core/compile/from-annotations.ts`、`src/adapters/chat-sidecar-storage.ts` |
+| 演出预设语义（转场、立绘动作、镜头、音频包络、通讯窗等 50 项） | `src/core/compile/staging-presets.ts` |
+| 地点 / 时间报幕（四层菱形徽记、中心白点 → 风车 → 罗盘指针、入场/停留/错峰退场时间轴） | `src/ui/location-banner.ts` 及其 `style.css` |
+| 环境粒子与战斗/屏幕特效（雨雪、余烬、烟雾、浮尘、星光、斩击、火花、源石技艺、信号干扰等原型与分图层规则） | `src/ui/effects.ts` |
+| 立绘站位、槽位与四人（左/中/右/特写）布局约定、`focus` 压暗规则 | `src/ui/stage-layout.ts`、`src/ui/sprites.ts` |
+| 远程通讯画中画、单侧特写条、字幕/浮字的参数与动画节奏 | `src/ui/stage-extras.ts` |
+| 素材中文标签、立绘表情中文名、背景/BGM/SE 语义与在线素材地址 | 上游 `data/generated/*`、`data/overrides/*`（见下节明细） |
+
+### 素材标签与索引数据来源
+
+`data/` 下的 `plugin_*.json` 是**上游公开元数据的压缩派生索引，不含任何素材本体**；生成脚本为
+`tools/build_upstream_tags.py`，字段契约见上游
+[`docs/DATA_SCHEMAS.md`](https://github.com/TonyDG233/ST_Ark_StoryPlayer/blob/master/docs/DATA_SCHEMAS.md)。
+
+| 本项目文件 | 上游来源文件 | 具体用途 |
+| --- | --- | --- |
+| `plugin_portrait_names.json` | `data/generated/character_catalog.json`、`data/overrides/character_names.json` | 立绘实装名、角色别名、`charId`、角色类型与状态、出现章节 |
+| `plugin_asset_tags.json`（立绘部分） | `character_catalog.json`、`data/overrides/character_states.json`、`data/generated/generic_npc_semantics.json` | 实装名 / 状态 / 种族 / 地域 / 时期标签；通用 NPC 的种族、身份、年龄 |
+| `plugin_portrait_emotions.json` | `data/generated/face_emotions.json`、`data/overrides/face_emotions.override.json` | 13 核心情绪表情中文标签（微笑 / 开心 / 害羞 / 平静 / 沉思 / 疑惑 / 严肃 / 生气 / 惊讶 / 担忧 / 无奈 / 悲伤 / 痛苦） |
+| `plugin_portrait_layouts.json` | `data/generated/portrait_layouts.json` | 立绘包站位、尺寸、bodySprite 与换脸锚点 |
+| `plugin_asset_tags.json`（背景部分） | `data/generated/background_catalog.json`、`data/generated/background_semantics.json` | 背景地点、国家/地域、室内外、昼夜、章节/时期与检索关键词 |
+| `plugin_asset_tags.json`（CG 部分） | `data/generated/cg_catalog.json` | CG 的章节/活动与近邻角色（转为中文名） |
+| `plugin_asset_tags.json`（BGM 部分） | `data/generated/bgm_catalog.json`、`data/generated/bgm_semantics.json` | BGM 曲名、活动、地域、氛围、强度与检索关键词 |
+| `plugin_asset_tags.json`（SE 部分） | `data/generated/sfx_catalog.json`、`data/generated/sfx_semantics.json` | SE 中文名、类别、强度、循环属性与场景关键词 |
+| `plugin_se_bundles.json` | `sfx_catalog.json` 的 `container` 聚合 | `avg_se_*` 音效包的包级语义检索 |
+| `plugin_online_assets.json` | `background_catalog.json` / `cg_catalog.json` 的 `online` 字段 | 本地未解包背景 / CG 的在线 URL；编辑器按需下载到本机缓存 |
+| `plugin_bgm_map.json` / `plugin_sfx_map.json` | 上游音频索引与本地解包结果 | BGM / SE 脚本 key → 音频容器 |
+| `bundle_texture_index.json` | 本地解包纹理索引 | 背景 / CG 纹理查找 |
+
+补充说明：
+
+- **数据来源**：上游仓库的 `data/generated/` 与 `data/overrides/`，由上游从游戏客户端与 [PRTS Wiki](https://prts.wiki/) 公开资料派生；上游数据文件可在
+  <https://github.com/TonyDG233/ST_Ark_StoryPlayer/tree/master/data/generated> 查看。
+- **在线素材**：`plugin_online_assets.json` 中的 URL 指向 `torappu.prts.wiki` 的公开资源；首次查看/使用时由本机下载到 `cache/online/`，不会随本仓库或 Release 分发。
+- **许可**：上游代码为 **GPL-3.0-only**，上游 `data/` 元数据与标签沿用 **CC BY-NC-SA 4.0**（非商业使用）；本项目代码整体以 GPL-3.0 发布，`data/` 派生索引沿用 CC BY-NC-SA 4.0。
+- **版权**：《明日方舟》及其全部美术、音频、剧情文本版权归 **鹰角网络（Hypergryph）** 所有；本项目为非官方同人工具，与鹰角无关联，不附带任何游戏素材。
+
+上游仓库：**<https://github.com/TonyDG233/ST_Ark_StoryPlayer>**
+（SillyTavern 插件下载与使用说明见其 README；本编辑器只是它的「离线编辑 + 导出」配套工具，两者可同时使用，数据互不影响。）
+
+---
+
 ## 更新记录
 
-> 请优先使用最新 Release。旧版本（v0.1.0 / v0.1.1 / v0.1.2 / v0.1.3）存在已知问题，已在 GitHub Release 页标记为废弃，不建议再使用。
+> 请优先使用最新 Release。旧版本（v0.1.0 / v0.1.1 / v0.1.2 / v0.1.3 / v0.1.4）存在已知问题，已在 GitHub Release 页标记为废弃，不建议再使用。
+
+### v0.1.5
+- **素材中文标签**：素材卡片与音频条目在文件名前显示中文标签——背景地点/室内外/昼夜/时期、立绘实装名/状态/种族/地域/时期、BGM 曲名/活动/地域/氛围、SE 中文名/类别/强度、CG 章节与近邻角色。英文枚举（day/night、indoor/outdoor 等）自动翻译；游戏原生英文名、角色代号与素材 key 保留原文。
+- **中文语义检索**：搜索框可搜国家/地域、种族、室内外、昼夜、时期、氛围、类别；立绘只按**实装名**搜索（不包含别名标签）；SE 音效包打开后可按包内片段的标签继续筛选。
+- **13 情绪表情标签**：右侧立绘「表情」下拉使用上游 13 核心情绪中文名（平静 / 微笑 / 沉思 / 疑惑 / 严肃 / 生气 / 惊讶 / 担忧 / 无奈 / 悲伤 / 痛苦 / 害羞 / 开心），未标注的才保留「表情 N」编号。
+- **缺失素材在线补全**：上游目录中本地未解包的背景 / CG 自动作为「在线」条目补进素材库（背景 1,226 项、CG 2,072 项，含本地实有与在线补全）；首次查看/使用时从 PRTS 在线拉取并缓存到 `cache/online/`，之后离线可用；素材可正常放置、导出与进入 MP4。
+- **自定义立绘关键帧上下移动修复**：左/中/右站位的自定义图片现在都能在舞台上拖动并记录关键帧；记录坐标按 1920 基准保存（包含自定义高度、缩放），首次记录后记录时间自动推进到 1；预设改为相对动画，不再覆盖自定义高度；修复「设置高度后上下移动不起效」。
+- **数据构建**：新增 `tools/build_upstream_tags.py` 与 `data/README.md`，记录标签来源、生成方式与许可。
 
 ### v0.1.4
 - **自定义图片摆放**：导入背景 / CG / 立绘后弹出带剧情 UI 的 1920×1080 预览，可上下拖动、滚轮/滑块缩放；确认后作为该素材在舞台上的默认高度与大小（100%）。自定义图片卡片上**右键 →「重新摆放…」**可随时调整。
@@ -43,37 +104,10 @@
 ### v0.1.0
 - 首个公开版本。
 
-## 来源与致谢（重要）
-
-本项目的**演出语义、资源约定与多个渲染实现**大量参考并移植自
-**[TonyDG233 / ST_Ark_StoryPlayer](https://github.com/TonyDG233/ST_Ark_StoryPlayer)** ——
-一个运行在 SillyTavern 里的零侵入《明日方舟》剧情播放器（AI 把纯文本编排成舞台 IR）。
-没有它就不存在本编辑器，特此致谢。
-
-从该仓库参考 / 移植的内容包括：
-
-| 本项目的部分 | 对应上游实现 |
-| --- | --- |
-| 插件工程导入格式与转换规则（`StageScript` / `ExportBundle` / 侧挂归档 `ark_stage_*.json`） | `src/core/ir/schema.ts`、`src/core/compile/from-annotations.ts`、`src/adapters/chat-sidecar-storage.ts` |
-| 演出预设语义（转场、立绘动作、镜头、音频包络、通讯窗等 50 项） | `src/core/compile/staging-presets.ts` |
-| 地点 / 时间报幕（四层菱形徽记、中心白点 → 风车 → 罗盘指针、入场/停留/错峰退场时间轴） | `src/ui/location-banner.ts` 及其 `style.css` |
-| 环境粒子与战斗/屏幕特效（雨雪、余烬、烟雾、浮尘、星光、斩击、火花、源石技艺、信号干扰等原型与分图层规则） | `src/ui/effects.ts` |
-| 立绘站位、槽位与四人（左/中/右/特写）布局约定、`focus` 压暗规则 | `src/ui/stage-layout.ts`、`src/ui/sprites.ts` |
-| 远程通讯画中画、单侧特写条、字幕/浮字的参数与动画节奏 | `src/ui/stage-extras.ts` |
-| 插件导入与标签用的公开元数据映射表（`data/plugin_*.json`，不含素材本体） | 上游公开数据与文档 |
-
-> 上游为 **GPL-3.0-only**，因此本项目整体同样以 **[GPL-3.0](LICENSE)** 发布；
-> `data/` 下的映射表沿用上游元数据的 **CC BY-NC-SA 4.0**（非商业使用）。
-> 本项目的播放器/编辑器实现是独立的 Canvas2D 代码，并非直接运行上游脚本。
-
-上游仓库：**<https://github.com/TonyDG233/ST_Ark_StoryPlayer>**
-（SillyTavern 插件下载与使用说明见其 README；本编辑器只是它的「离线编辑 + 导出」配套工具，两者可同时使用，数据互不影响。）
-
----
-
 ## 目录
 
 - [来源与致谢（重要）](#来源与致谢重要)
+- [更新记录](#更新记录)
 - [功能概览](#功能概览)
 - [环境要求](#环境要求)
 - [安装](#安装)
@@ -96,7 +130,7 @@
 
 ## 功能概览
 
-- **素材库（本机 4,000+ 项）**：背景、剧情立绘（角色 → 立绘包 → 姿态 × 表情差分）、剧情 CG、BGM（带活动中文名）、SE/语音、特效素材。
+- **素材库（本机 + 在线 6,000+ 项）**：背景、剧情立绘（角色 → 立绘包 → 姿态 × 表情差分）、剧情 CG、BGM（带活动中文名）、SE/语音、特效素材；本机未解包的背景/CG 自动在线补全。
 - **立绘合成**：按游戏 prefab 的 `facePos/faceSize` 锚点叠加表情差分；兼容新包（`spriteGroups`）与旧包（整身 `sprites` 换姿态）；非焦点立绘按游戏规则压暗。
 - **步进时间轴**：1 步 = 游戏里 1 次点击；新增步骤自动继承上一步画面与音频；700+ 步大工程自动启用视口虚拟渲染。
 - **画布内编辑**：人名、对白、地点报幕都可以直接在画面上点击输入，所见即播放/导出效果。
@@ -107,7 +141,7 @@
 - **导入插件工程**：支持 `StageScript` / `ExportBundle` / 侧挂归档 `ark_stage_*.json` / 裸 `ops`。
 - **自定义图片摆放**：导入背景 / CG / 立绘后弹出带剧情 UI 的 1920×1080 预览，可上下拖动、滚轮或滑块缩放；确认后该状态作为素材放到舞台上的默认高度与大小（100%）。在自定义素材卡片上**右键 →「重新摆放…」**，可随时重新调整。
 - **立绘自由拖动**：立绘位置选「自定义」后，编辑态可直接在主舞台上点击并拖动该立绘，松开鼠标自动记录位置并保存。
-- **关键帧记录**：高级模式的立绘「动画（关键帧）」面板为**非模态浮动面板**（屏幕不变暗、舞台仍可操作）；自定义站位立绘可一边在舞台上拖动/缩放，一边点「记录当前状态」把位置、缩放、透明度写成关键帧。
+- **关键帧记录**：高级模式的立绘「动画（关键帧）」面板为**非模态浮动面板**（屏幕不变暗、舞台仍可操作）；自定义图片不论在左/中/右/自定义站位，都可一边在舞台上拖动/缩放，一边点「记录当前状态」把位置、缩放、透明度与自定义高度写成关键帧。
 - **缺失素材在线补全**：上游目录中本地未解包的背景 / CG 会自动以「在线」条目补进素材库，首次查看/使用时从 PRTS 在线拉取并缓存到 `cache/online/`，之后离线可用；素材库条目数与上游目录对齐（以本地实有 + 在线补全计）。
 - **中文素材标签**：素材卡片与音频条目会先显示中文标签（背景地点/室内外/昼夜、BGM 地域/氛围、SE 类别/强度、立绘实装名/状态/种族/时期），英文自然语言标签已翻译，游戏原生英文名保留。
 - **中文语义检索**：搜索框可搜国家/地域、种族、室内外、昼夜、时期、氛围、类别；立绘按实装名搜索（不含别名），SE 包可继续按包内片段标签筛选。
@@ -154,6 +188,8 @@ py -3 -m pip install -r requirements.txt
 ```bat
 py -3 -m pip install -r requirements.txt
 ```
+
+最新 Release（含绿色压缩包）：<https://github.com/salukyyyyy/eazy_story_editor_for_arknights/releases/latest>
 
 > 没有 `py` 启动器时，把 `py -3` 换成 `python` 或 `python3`。
 > 依赖只有 4 个：`UnityPy`、`Pillow`、`lz4`，以及可选的 `pywebview`（无边框窗口）。
@@ -356,7 +392,7 @@ config.example.json     配置示例
 - [UnityPy](https://github.com/K0lb3/UnityPy)（MIT）：Unity 资源解析。
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer)（MIT）：浏览器端 MP4 封装。
 - 思源黑体 Source Han Sans SC（SIL OFL 1.1）：界面字体。
-- 社区维护的国服数据表：干员 / 活动等中文名称。
+- 社区维护的国服数据表与 [PRTS Wiki](https://prts.wiki/)：干员 / 活动 / 背景 / 音频等中文名称与语义；具体文件对应见上方 [素材标签与索引数据来源](#素材标签与索引数据来源)。
 
 ---
 
