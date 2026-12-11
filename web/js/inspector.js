@@ -1461,10 +1461,10 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
     </div>
     <div class="ap-body">
       <div class="row"><label>时长</label><input id="an-dur" type="number" min="0.1" max="10" step="0.1" value="${anim.duration}"><span class="hint">秒</span></div>
-      ${opts.capture ? `<div class="row"><label>记录</label><input id="an-rec-t" type="number" min="0" max="1" step="0.01" value="0" style="width:64px"><button id="an-record" class="small primary" type="button">记录当前状态</button></div>
-      <div class="hint">先拖舞台上的立绘调整位置/缩放，再点「记录当前状态」写入关键帧；记录会包含当前高度/大小，记录后时间自动到 1。</div>` : ""}
+      ${opts.capture ? `<div class="row"><label>记录</label><button id="an-record" class="small primary" type="button">记录当前状态</button></div>
+      <div class="hint">每点一次「记录当前状态」就新增一个关键帧，时间按关键帧数量自动均分（0、…、1）；保存前可手动微调每行的 t / X / Y / 缩放 / 透明度。</div>` : ""}
       <div id="an-keys" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div class="row"><button id="an-add" class="small" type="button">＋ 关键帧</button><span id="an-count" class="hint"></span></div>
+      <div class="row">${opts.capture ? "" : '<button id="an-add" class="small" type="button">＋ 关键帧</button>'}<span id="an-count" class="hint"></span></div>
       <div class="row" style="flex-wrap:wrap"><label>预设</label><button class="small" type="button" data-anpreset="shake">震动</button><button class="small" type="button" data-anpreset="zoom">缓慢推近</button><button class="small" type="button" data-anpreset="fade">淡入</button></div>
       <div class="hint">时间 0~1；X/Y 为画布像素；缩放/透明度为倍率。</div>
     </div>
@@ -1536,18 +1536,19 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
     count.textContent = `${anim.keys.length} 个关键帧（${anim.duration}s）`;
   }
   renderKeys();
-  panel.querySelector("#an-add").onclick = () => {
-    anim.keys.push({ t: 1, x: 0, y: 0, scale: 1, alpha: 1 });
-    renderKeys();
-  };
+  const addBtn = panel.querySelector("#an-add");
+  if (addBtn) {
+    addBtn.onclick = () => {
+      anim.keys.push({ t: 1, x: 0, y: 0, scale: 1, alpha: 1 });
+      renderKeys();
+    };
+  }
   panel.querySelectorAll("[data-anpreset]").forEach((b) => {
     b.onclick = () => { applyAnimPreset(b.dataset.anpreset, anim); dur.value = anim.duration; renderKeys(); };
   });
   const recBtn = panel.querySelector("#an-record");
   if (recBtn && typeof opts.capture === "function") {
     recBtn.onclick = () => {
-      const tInp = panel.querySelector("#an-rec-t");
-      const tv = Math.max(0, Math.min(1, parseFloat(tInp.value) || 0));
       const state = opts.capture() || {};
       if (!anim.absolute && opts.base) {
         anim.keys = (anim.keys || []).map((k) => ({
@@ -1559,18 +1560,18 @@ function openAnimEditor(targetKey, current, label, onSave, opts = {}) {
         }));
       }
       anim.absolute = true;
-      anim.keys = (anim.keys || []).filter((k) => Math.abs((k.t || 0) - tv) > 0.001);
+      anim.keys = anim.keys || [];
+      anim.keys.sort((a, b) => (a.t || 0) - (b.t || 0));
       anim.keys.push({
-        t: tv,
+        t: 0,
         x: Number(state.x) || 0,
         y: Number(state.y) || 0,
         scale: state.scale != null ? Number(state.scale) : 1,
         alpha: state.alpha != null ? Number(state.alpha) : 1,
       });
-      // 首次记录后自动把“记录时间”推进到 1，避免两次都记在 0 秒导致只剩一个关键帧。
-      if (tv === 0 && anim.keys.every((k) => (k.t || 0) === 0)) {
-        tInp.value = "1";
-      }
+      // 每记录一次，所有关键帧的 t 按数量重新均分：0, 1/(n-1), ..., 1。
+      const n = anim.keys.length;
+      anim.keys.forEach((k, i) => { k.t = n <= 1 ? 0 : i / (n - 1); });
       renderKeys();
     };
   }
