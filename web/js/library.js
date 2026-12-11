@@ -64,12 +64,17 @@ function renderTabs() {
 function filtered(items) {
   const q = S.libQuery;
   if (!q) return items;
-  return items.filter(
-    (i) =>
-      (i.display || "").toLowerCase().includes(q) ||
-      (i.logical || "").toLowerCase().includes(q) ||
-      (i.operator || "").toLowerCase().includes(q)
-  );
+  return items.filter((i) => {
+    const hay = `${i.display || ""} ${i.logical || ""} ${i.operator || ""} ${i.search || ""} ${(i.tags || []).join(" ")}`.toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function tagsHtml(item) {
+  const tags = item.tags || [];
+  if (!tags.length) return "";
+  const text = tags.slice(0, 4).join(" · ");
+  return `<div class="card-tags" title="${escAttr(tags.join(" · "))}">${escapeHtml(text)}</div>`;
 }
 
 export function renderLibrary() {
@@ -295,6 +300,7 @@ function renderGrid(items, target) {
     card.title = `${item.display}\n${item.logical}`;
     card.innerHTML = `
       <img loading="lazy" src="${thumbUrl(item.id)}" alt="">
+      ${tagsHtml(item)}
       <div class="cap">${escapeHtml(item.display || item.logical)}</div>`;
     card.onclick = () => applyToStep(item, target);
     card.oncontextmenu = (ev) => openAssetMenu(ev, item);
@@ -361,6 +367,7 @@ function renderPortraitVariants(allItems, charId) {
     card.className = "card";
     card.title = item.logical;
     card.innerHTML = `<img loading="lazy" src="${thumbUrl(item.id)}" alt="">
+      ${tagsHtml(item)}
       <div class="cap">${escapeHtml(item.display || item.logical)}</div>`;
     card.onclick = () => addPortrait(item);
     card.oncontextmenu = (ev) => openAssetMenu(ev, item);
@@ -580,10 +587,21 @@ function renderAudio() {
         clipBox.innerHTML = "";
         const clips = info.clips || [];
         if (!clips.length) { clipBox.innerHTML = `<div class="empty">没有音频片段</div>`; return; }
-        for (const c of clips.slice(0, 200)) {
+        const q = S.libQuery;
+        const shown = clips.filter((c) => {
+          if (!q) return true;
+          const hay = `${c.name || ""} ${(c.tags || []).join(" ")} ${c.search || ""}`.toLowerCase();
+          return hay.includes(q);
+        });
+        if (!shown.length) {
+          clipBox.innerHTML = `<div class="empty">该音效包内没有匹配「${escapeHtml(q)}」的片段</div>`;
+          return;
+        }
+        for (const c of shown.slice(0, 200)) {
           const btn = document.createElement("button");
           btn.className = "list-btn";
-          btn.textContent = `${c.name}  (${c.length.toFixed(1)}s)`;
+          const cTags = (c.tags || []).slice(0, 3).join(" · ");
+          btn.textContent = cTags ? `${cTags} ｜ ${c.name}  (${c.length.toFixed(1)}s)` : `${c.name}  (${c.length.toFixed(1)}s)`;
           btn.onclick = () => {
             step.audio.se = (step.audio.se || []).slice(0, 15);
             step.audio.se.push({ id: item.id, clip: c.name, display: item.display, length: c.length, loop: false });
@@ -610,7 +628,8 @@ function renderAudio() {
   for (const b of bgms.slice(0, 200)) {
     const btn = document.createElement("button");
     btn.className = "list-btn";
-    btn.textContent = `${b.display || b.logical}`;
+    const bTags = (b.tags || []).slice(0, 3).join(" · ");
+    btn.textContent = bTags ? `${bTags} ｜ ${b.display || b.logical}` : `${b.display || b.logical}`;
     const active = step.audio && step.audio.bgm && step.audio.bgm.id === b.id;
     if (active) btn.classList.add("primary");
     btn.onclick = () => {
@@ -633,7 +652,8 @@ function renderAudio() {
   for (const s of ses.slice(0, 200)) {
     const btn = document.createElement("button");
     btn.className = "list-btn";
-    btn.textContent = `${s.display || s.logical}`;
+    const sTags = (s.tags || []).slice(0, 3).join(" · ");
+    btn.textContent = sTags ? `${sTags} ｜ ${s.display || s.logical}` : `${s.display || s.logical}`;
     btn.onclick = () => { expandedSe = s.id; renderLibrary(); };
     seList.appendChild(btn);
   }

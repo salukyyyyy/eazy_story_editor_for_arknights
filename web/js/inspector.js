@@ -1202,12 +1202,15 @@ function portraitEditor(step, p, idx) {
   const opt0 = document.createElement("option");
   opt0.value = "0"; opt0.textContent = "默认（原图）";
   faceSel.appendChild(opt0);
+  const emoMap = (data.emotions && (data.emotions[String(p.groupIndex || 0)] || data.emotions[p.groupIndex || 0])) || {};
   (g ? g.faces : []).forEach((f, i) => {
     const o = document.createElement("option");
-    o.value = String(i + 1); o.textContent = `表情 ${i + 1}`;
+    o.value = String(i + 1);
+    o.textContent = emoMap[f.name] || `表情 ${i + 1}`;
     if (p.faceIndex === i + 1) o.selected = true;
     faceSel.appendChild(o);
   });
+  faceSel.title = "表情名称来自上游 13 核心情绪标注；未标注的保留编号";
   faceSel.onchange = () => {
     p.faceIndex = parseInt(faceSel.value, 10);
     UI.refresh();

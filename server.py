@@ -68,6 +68,95 @@ STATE = {
 }
 
 
+_TAG_CACHE = {"tags": None, "emotions": None}
+
+_SE_BUNDLE_CACHE = {"data": None}
+
+
+def _load_se_bundles() -> dict:
+    if _SE_BUNDLE_CACHE["data"] is None:
+        try:
+            path = ROOT / "data" / "plugin_se_bundles.json"
+            _SE_BUNDLE_CACHE["data"] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except Exception:
+            _SE_BUNDLE_CACHE["data"] = {}
+    return _SE_BUNDLE_CACHE["data"]
+
+
+def _load_asset_tags() -> dict:
+    if _TAG_CACHE["tags"] is None:
+        try:
+            path = ROOT / "data" / "plugin_asset_tags.json"
+            _TAG_CACHE["tags"] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except Exception:
+            _TAG_CACHE["tags"] = {}
+    return _TAG_CACHE["tags"]
+
+
+def _load_portrait_emotions() -> dict:
+    if _TAG_CACHE["emotions"] is None:
+        try:
+            path = ROOT / "data" / "plugin_portrait_emotions.json"
+            _TAG_CACHE["emotions"] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except Exception:
+            _TAG_CACHE["emotions"] = {}
+    return _TAG_CACHE["emotions"]
+
+
+_AUDIO_TAG_CACHE = {"bgm": None, "se": None}
+
+
+def _audio_tag_aliases(cat: str) -> dict:
+    if _AUDIO_TAG_CACHE.get(cat) is None:
+        aliases = {}
+        for key, entry in (_load_asset_tags().get(cat) or {}).items():
+            aliases[str(key).lower()] = key
+            for a in entry.get("aliases") or []:
+                a = str(a).strip().lower()
+                if a:
+                    aliases.setdefault(a, key)
+        _AUDIO_TAG_CACHE[cat] = aliases
+    return _AUDIO_TAG_CACHE[cat]
+
+
+def _match_audio_tag(cat: str, *names):
+    table = _load_asset_tags().get(cat) or {}
+    aliases = _audio_tag_aliases(cat)
+    for name in names:
+        if not name:
+            continue
+        raw = str(name)
+        cands = [raw, raw.rsplit("/", 1)[-1]]
+        for c in list(cands):
+            cands.append(re.sub(r"\.(ab|wav|mp3|ogg|m4a|aac)$", "", c, flags=re.I))
+        for c in list(cands):
+            cands.append(re.sub(r"_(intro|loop)$", "", c, flags=re.I))
+        for c in cands:
+            key = aliases.get(c.lower())
+            if key and key in table:
+                return key, table[key]
+    return None, None
+
+
+def _tagged_item(item: dict) -> dict:
+    """给目录条目附加中文标签与检索串（不修改 catalog 内的原对象）。"""
+    cat = item.get("cat")
+    table = _load_asset_tags().get(cat) or {}
+    entry = table.get(item.get("logical")) or table.get(item.get("id"))
+    if not entry and cat in ("bgm", "se"):
+        _, entry = _match_audio_tag(cat, item.get("logical"), item.get("display"))
+    if not entry and cat == "se":
+        entry = _load_se_bundles().get(item.get("logical"))
+    if not entry:
+        return item
+    out = dict(item)
+    out["tags"] = entry.get("tags") or []
+    out["search"] = entry.get("search") or ""
+    if entry.get("name"):
+        out["tag_name"] = entry["name"]
+    return out
+
+
 def init_state():
     cfg = config.load_config()
     gd = cfg.get("game_dir") or ""
@@ -434,13 +523,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/catalog":
             cat = (q.get("cat") or [None])[0]
             query = (q.get("q") or [""])[0].strip().lower()
-            items = catalog.items(cat)
+            items = [_tagged_item(i) for i in catalog.items(cat)]
             if query:
                 items = [
                     i for i in items
                     if query in (i.get("display") or "").lower()
                     or query in (i.get("logical") or "").lower()
                     or query in (i.get("operator") or "").lower()
+                    or query in (i.get("search") or "").lower()
+                    or query in " ".join(i.get("tags") or []).lower()
                 ]
             return self._json({"items": items, "count": len(items)})
 
@@ -496,7 +587,11 @@ class Handler(BaseHTTPRequestHandler):
                 if pdata:
                     return self._json(pdata)
                 return self._json({"error": "asset not found"}, 404)
-            return self._json(extract.portrait_data(item))
+            data = extract.portrait_data(item)
+            emo = _load_portrait_emotions().get(item.get("logical")) or _load_portrait_emotions().get(cid)
+            if emo:
+                data["emotions"] = emo
+            return self._json(data)
 
         if path.startswith("/api/charparts/"):
             item = catalog.get(path.rsplit("/", 1)[-1])
@@ -604,7 +699,13 @@ class Handler(BaseHTTPRequestHandler):
                 if ainfo:
                     return self._json(ainfo)
                 return self._json({"error": "audio asset not found"}, 404)
-            return self._json(extract.audio_info(item))
+            data = extract.audio_info(item)
+            for clip in data.get("clips") or []:
+                _, centry = _match_audio_tag(item.get("cat"), clip.get("name"))
+                if centry:
+                    clip["tags"] = centry.get("tags") or []
+                    clip["search"] = centry.get("search") or ""
+            return self._json(data)
 
         if path == "/api/custom":
             return self._json({"items": custom.items()})

@@ -2680,3 +2680,23 @@ a.btn-link:hover { background: #7d6026; }
 }
 .anim-panel .ap-foot { padding: 8px 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; gap: 8px; justify-content: flex-end; }
 
+
+
+/* 素材卡片上的中文标签（位于文件名之前） */
+.card-tags {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #8fd0ff;
+  margin: 2px 4px 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+.lib-hint {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8b93a3;
+}
