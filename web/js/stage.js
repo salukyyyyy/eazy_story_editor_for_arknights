@@ -454,7 +454,8 @@ export class Stage {
     if (!step) return null;
     const sorted = [...step.portraits].sort((a, b) => (b.layer || 0) - (a.layer || 0));
     for (const p of sorted) {
-      if (p.slot !== "custom") continue;
+      const isCustomImage = String(p.assetId || "").startsWith("cz") || (S.customItems || []).some((i) => i.id === p.assetId);
+      if (p.slot !== "custom" && !isCustomImage) continue;
       const data = portraitDataSync(p.assetId);
       if (!data) continue;
       const g = data.groups[p.groupIndex || 0];
@@ -464,7 +465,9 @@ export class Stage {
       const scale = (p.scale || 1) * (p.baseScale || 1);
       const boxW = (layout && layout.size ? layout.size.x : 1024) * k * scale;
       const boxH = (layout && layout.size ? layout.size.y : 1024) * k * scale;
-      const centerX = p.x != null ? p.x * sx : W / 2;
+      const centerX = (p.slot || "center") === "custom" && p.x != null
+        ? p.x * sx
+        : W / 2 + ((p.slot || "center") === "left" ? -200 : (p.slot || "center") === "right" ? 200 : 0) * k;
       const left = centerX - boxW / 2 + ((layout && layout.pos ? layout.pos.x : 0) || 0) * k;
       const top = H - boxH / 2 - ((layout && layout.pos ? layout.pos.y : 0) || 0) * k + ((p.offsetY || 0) + (p.baseOffsetY || 0)) * k;
       const iw = (g.body && g.body.width) || 1024;
