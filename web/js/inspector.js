@@ -189,6 +189,69 @@ function addCutin(step) {
   );
 }
 
+function appendPoseFaceControls(step, target, body) {
+  const assetId = target.assetId;
+  if (!assetId) return;
+  const data = portraitDataSync(assetId);
+  if (!data) {
+    const loading = document.createElement("div");
+    loading.className = "empty";
+    loading.textContent = "正在解析姿态与表情…";
+    body.appendChild(loading);
+    ensurePortraitData(assetId).then(() => UI.refresh()).catch(() => {});
+    return;
+  }
+  const groups = data.groups || [];
+  if (!groups.length) return;
+  let gi = target.groupIndex || 0;
+  if (gi < 0 || gi >= groups.length) gi = 0;
+  const g = groups[gi] || groups[0];
+
+  const poseRow = document.createElement("div");
+  poseRow.className = "row";
+  poseRow.innerHTML = `<label>姿态</label>`;
+  const poseSel = document.createElement("select");
+  groups.forEach((grp, i) => {
+    const o = document.createElement("option");
+    o.value = i;
+    o.textContent = `姿态 ${i + 1}`;
+    if (gi === i) o.selected = true;
+    poseSel.appendChild(o);
+  });
+  poseSel.onchange = () => {
+    target.groupIndex = parseInt(poseSel.value, 10) || 0;
+    const ng = groups[target.groupIndex] || groups[0];
+    if (!ng || (target.faceIndex || 0) > (ng.faces || []).length) target.faceIndex = 0;
+    UI.refresh();
+  };
+  poseRow.appendChild(poseSel);
+  body.appendChild(poseRow);
+
+  const faceRow = document.createElement("div");
+  faceRow.className = "row";
+  faceRow.innerHTML = `<label>表情</label>`;
+  const faceSel = document.createElement("select");
+  const opt0 = document.createElement("option");
+  opt0.value = "0";
+  opt0.textContent = "默认（原图）";
+  faceSel.appendChild(opt0);
+  const emoMap = (data.emotions && (data.emotions[String(gi)] || data.emotions[gi])) || {};
+  (g.faces || []).forEach((f, i) => {
+    const o = document.createElement("option");
+    o.value = String(i + 1);
+    o.textContent = emoMap[f.name] || `表情 ${i + 1}`;
+    if (target.faceIndex === i + 1) o.selected = true;
+    faceSel.appendChild(o);
+  });
+  faceSel.title = "表情名称来自上游 13 核心情绪标注；未标注的保留编号";
+  faceSel.onchange = () => {
+    target.faceIndex = parseInt(faceSel.value, 10) || 0;
+    UI.refresh();
+  };
+  faceRow.appendChild(faceSel);
+  body.appendChild(faceRow);
+}
+
 function openCutinPicker(step) {
   const body = `
     <div class="hint">从剧情立绘素材库选择人物；不需要主舞台先放人。当前共 ${S.catalog.filter((i) => i.cat === "portrait").length} 个立绘。</div>
@@ -309,7 +372,16 @@ function appendCutinControls(step, body) {
     o.textContent = "先在左侧加入角色";
     sel.appendChild(o);
   }
-  sel.onchange = () => { c.assetId = sel.value || null; c.enter = true; UI.refresh(); };
+  sel.onchange = () => {
+    const nextId = sel.value || null;
+    if (nextId !== c.assetId) {
+      c.groupIndex = 0;
+      c.faceIndex = 0;
+    }
+    c.assetId = nextId;
+    c.enter = true;
+    UI.refresh();
+  };
   assetRow.appendChild(sel);
   const swap = document.createElement("button");
   swap.className = "small";
@@ -317,6 +389,7 @@ function appendCutinControls(step, body) {
   swap.onclick = () => openCutinPicker(step);
   assetRow.appendChild(swap);
   body.appendChild(assetRow);
+  appendPoseFaceControls(step, c, body);
 
   const sideRow = document.createElement("div");
   sideRow.className = "row";
@@ -473,12 +546,18 @@ function interludeSection(step) {
     sel.appendChild(o);
   }
   sel.onchange = () => {
-    il.assetId = sel.value || null;
+    const nextId = sel.value || null;
+    if (nextId !== il.assetId) {
+      il.groupIndex = 0;
+      il.faceIndex = 0;
+    }
+    il.assetId = nextId;
     il.enter = true;
     UI.refresh();
   };
   assetRow.appendChild(sel);
   body.appendChild(assetRow);
+  appendPoseFaceControls(step, il, body);
 
   const sideRow = document.createElement("div");
   sideRow.className = "row";
