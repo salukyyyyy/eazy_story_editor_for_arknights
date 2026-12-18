@@ -495,6 +495,12 @@ function applyImagePart(item, part) {
   UI.refresh();
 }
 
+function nextPortraitLayer(step) {
+  let max = -1;
+  for (const p of step.portraits || []) max = Math.max(max, Number(p.layer) || 0);
+  return max + 1;
+}
+
 function addPortrait(item) {
   const step = curStep();
   if (!step) return;
@@ -508,7 +514,7 @@ function addPortrait(item) {
     y: 0,
     scale: 1,
     flip: false,
-    layer: step.portraits.length,
+    layer: nextPortraitLayer(step),
   };
   step.portraits.push(p);
   if (!step.dialog.speaker) {
@@ -701,7 +707,7 @@ function applyCustomItem(item) {
       offsetY: 0,
       baseOffsetY: (Number(item.stage_y) || 0) / k,
       flip: false,
-      layer: step.portraits.length,
+      layer: nextPortraitLayer(step),
     };
     step.portraits.push(p);
     if (!step.dialog.speaker) step.dialog.speaker = p.key;

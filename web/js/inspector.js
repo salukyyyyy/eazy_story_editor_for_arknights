@@ -33,7 +33,7 @@ export function renderInspector() {
   if (!step.portraits.length) {
     pSec.querySelector(".sec-body").innerHTML = `<div class="empty">从左侧“剧情立绘”添加角色</div>`;
   } else {
-    step.portraits.forEach((p, idx) => {
+    orderedPortraits(step).forEach((p, idx) => {
       pSec.querySelector(".sec-body").appendChild(portraitEditor(step, p, idx));
     });
   }
@@ -65,7 +65,7 @@ export function renderInspector() {
   const bgm = step.audio && step.audio.bgm;
   const bgmRow = document.createElement("div");
   bgmRow.className = "row";
-  bgmRow.innerHTML = `<label>BGM</label><span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(bgm ? (bgm.display || bgm.logical) : "未设置")}</span>`;
+  bgmRow.innerHTML = `<label>BGM</label><span style="flex:1;font-size:12px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;min-width:40px">${escapeHtml(bgm ? (bgm.display || bgm.logical) : "未设置")}</span>`;
   if (bgm) {
     const playBtn = document.createElement("button");
     playBtn.className = "small";
@@ -92,7 +92,7 @@ export function renderInspector() {
     se.forEach((s, i) => {
       const row = document.createElement("div");
       row.className = "row";
-      row.innerHTML = `<span style="flex:1;font-size:12px;color:#9aa3b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.clip)}</span>`;
+      row.innerHTML = `<span style="flex:1;font-size:12px;color:#9aa3b5;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;min-width:40px">${escapeHtml(s.clip)}</span>`;
       const loopLabel = document.createElement("label");
       loopLabel.style.cssText = "display:flex;align-items:center;gap:3px;font-size:11px;color:#9aa3b5";
       loopLabel.innerHTML = `<input type="checkbox" style="width:auto" ${s.loop ? "checked" : ""}>循环`;
@@ -927,7 +927,7 @@ function rowAsset(label, asset, onClear) {
   const value = asset ? asset.display || asset.logical : "未设置";
   const row = document.createElement("div");
   row.className = "row";
-  row.innerHTML = `<label>${label}</label><span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeAttr(value)}">${escapeHtml(value)}</span>`;
+  row.innerHTML = `<label>${label}</label><span style="flex:1;font-size:12px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;min-width:40px" title="${escapeAttr(value)}">${escapeHtml(value)}</span>`;
   if (asset) {
     const item = findItem(asset.id);
     if (item) {
@@ -977,7 +977,7 @@ function speakerRow(step) {
   wrap.innerHTML = `<label>说话者</label>`;
   const onstage = (step.portraits || []).find((p) => p.key === step.dialog.speaker);
   const current = document.createElement("span");
-  current.style.cssText = "flex:1;min-width:90px;font-size:12px;color:#9aa3b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  current.style.cssText = "flex:1;min-width:90px;font-size:12px;color:#9aa3b5;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;min-width:40px";
   const nm = step.dialog.name || "旁白";
   current.textContent = step.dialog.firstPerson
     ? `${nm}（第一人称）`
@@ -1112,10 +1112,138 @@ function openSpeakerPicker(step) {
   render();
 }
 
+function orderedPortraits(step) {
+  return (step.portraits || [])
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => ((Number(b.p.layer) || 0) - (Number(a.p.layer) || 0)) || (b.i - a.i))
+    .map((x) => x.p);
+}
+
+let portraitDragState = null;
+
+function updatePortraitTarget(st) {
+  const others = st.others;
+  if (!others.length) return;
+  let to = others.length;
+  for (let i = 0; i < others.length; i++) {
+    const r = others[i].getBoundingClientRect();
+    if (st.y < r.top + r.height / 2) { to = i; break; }
+  }
+  st.to = to;
+  let y;
+  if (to === 0) y = others[0].getBoundingClientRect().top - 2;
+  else if (to >= others.length) y = others[others.length - 1].getBoundingClientRect().bottom + 1;
+  else {
+    const a = others[to - 1].getBoundingClientRect();
+    const b = others[to].getBoundingClientRect();
+    y = (a.bottom + b.top) / 2;
+  }
+  const rect = st.body.getBoundingClientRect();
+  st.indicator.style.left = `${rect.left + 6}px`;
+  st.indicator.style.width = `${Math.max(20, rect.width - 12)}px`;
+  st.indicator.style.top = `${y}px`;
+}
+
+function ensurePortraitAutoScroll(st) {
+  if (st.raf || !st.scroller) return;
+  const tick = () => {
+    st.raf = 0;
+    if (portraitDragState !== st) return;
+    const r = st.scroller.getBoundingClientRect();
+    const edge = 44;
+    let d = 0;
+    if (st.y < r.top + edge) d = -Math.min(28, (r.top + edge - st.y) * 0.6 + 3);
+    else if (st.y > r.bottom - edge) d = Math.min(28, (st.y - (r.bottom - edge)) * 0.6 + 3);
+    if (d) {
+      const before = st.scroller.scrollTop;
+      st.scroller.scrollTop += d;
+      updatePortraitTarget(st);
+      if (st.scroller.scrollTop !== before) st.raf = requestAnimationFrame(tick);
+    }
+  };
+  st.raf = requestAnimationFrame(tick);
+}
+
+function cancelPortraitDrag() {
+  if (portraitDragState) portraitDragState.cleanup();
+}
+
+function finishPortraitDrag() {
+  const st = portraitDragState;
+  if (!st) return;
+  const order = [...st.others];
+  order.splice(st.to, 0, st.itemEl);
+  const keys = order.map((el) => el.dataset.key);
+  const oldKeys = [...st.body.querySelectorAll(".portrait-item")].map((el) => el.dataset.key);
+  st.cleanup();
+  if (keys.join("|") === oldKeys.join("|")) return;
+  const byKey = new Map((st.step.portraits || []).map((p) => [p.key, p]));
+  const next = keys.map((k) => byKey.get(k)).filter(Boolean);
+  for (const p of st.step.portraits || []) if (!next.includes(p)) next.push(p);
+  // 右栏从上到下 = 图层从高到低，最上方最后绘制、位于最前。
+  next.forEach((p, i) => { p.layer = next.length - 1 - i; });
+  st.step.portraits = next;
+  UI.refresh();
+  UI.status("已调整立绘图层：越靠上越靠前");
+}
+
+function startPortraitDrag(e, step, itemEl) {
+  if (e.button !== 0 || portraitDragState) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const body = itemEl.parentElement;
+  if (!body) return;
+  const items = [...body.querySelectorAll(".portrait-item")];
+  if (items.length < 2) return;
+  const others = items.filter((el) => el !== itemEl);
+  const scroller = body.closest(".insp-body");
+  const indicator = document.createElement("div");
+  indicator.className = "portrait-insert-line";
+  document.body.appendChild(indicator);
+  const st = {
+    body, step, itemEl, others, scroller, indicator,
+    x: e.clientX, y: e.clientY, to: others.length, raf: 0,
+  };
+  portraitDragState = st;
+  itemEl.classList.add("dragging");
+  const onMove = (ev) => {
+    st.x = ev.clientX;
+    st.y = ev.clientY;
+    updatePortraitTarget(st);
+    ensurePortraitAutoScroll(st);
+  };
+  const onUp = () => finishPortraitDrag();
+  const onCancel = () => cancelPortraitDrag();
+  const onKey = (ev) => { if (ev.key === "Escape") cancelPortraitDrag(); };
+  st.cleanup = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey);
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = 0;
+    if (st.indicator) st.indicator.remove();
+    itemEl.classList.remove("dragging");
+    if (portraitDragState === st) portraitDragState = null;
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKey);
+  updatePortraitTarget(st);
+}
+
 function portraitEditor(step, p, idx) {
-  const item = findItem(p.assetId);
+  const item = itemById(p.assetId);
   const wrap = document.createElement("div");
   wrap.className = "portrait-item";
+  wrap.dataset.key = p.key;
+  const dragHandle = document.createElement("div");
+  dragHandle.className = "drag-handle";
+  dragHandle.title = "按住拖动调整立绘图层（越靠上越靠前）";
+  dragHandle.addEventListener("pointerdown", (e) => startPortraitDrag(e, step, wrap));
+  dragHandle.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });
+  wrap.appendChild(dragHandle);
   const data = portraitDataSync(p.assetId);
   if (!data) {
     ensurePortraitData(p.assetId).then(() => UI.refresh()).catch(() => {});
@@ -1126,7 +1254,7 @@ function portraitEditor(step, p, idx) {
   head.innerHTML = `<div style="display:flex;align-items:center;gap:6px;min-width:0">
       <img class="pi-thumb" src="${thumbUrl(p.assetId)}" alt="">
       <div style="min-width:0">
-        <div class="pi-name">${escapeHtml(item ? (item.operator || item.display) : "立绘")} · ${idx + 1}</div>
+        <div class="pi-name" title="${escapeAttr(item ? (item.logical || p.assetId) : p.assetId)}">${escapeHtml(item ? (item.display || item.operator || item.logical) : (p.assetId || "立绘"))} · ${idx + 1}</div>
         <div class="cc-sub">${speaker ? '<span class="speaker-flag">● 当前说话者</span>' : "未设为说话者"}</div>
       </div>
     </div>`;

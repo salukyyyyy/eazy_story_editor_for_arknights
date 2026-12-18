@@ -318,7 +318,7 @@ export class Stage {
       this.drawFloatingText(step, elapsed);
       this.drawLocationBanner(step, elapsed);
 
-      await drawNativeTop(ctx, W, H);
+      await drawNativeTop(ctx, W, H, nowMs());
       if (token !== this.token) return;
       this.drawEffectsOverlay(step, elapsed);
     } finally {
@@ -452,7 +452,7 @@ export class Stage {
     const sx = W / 1920;
     const step = curStep();
     if (!step) return null;
-    const sorted = [...step.portraits].sort((a, b) => (b.layer || 0) - (a.layer || 0));
+    const sorted = step.portraits.map((p, i) => ({ p, i })).sort((a, b) => (b.p.layer || 0) - (a.p.layer || 0) || (b.i - a.i)).map((x) => x.p);
     for (const p of sorted) {
       const isCustomImage = String(p.assetId || "").startsWith("cz") || (S.customItems || []).some((i) => i.id === p.assetId);
       if (p.slot !== "custom" && !isCustomImage) continue;
@@ -494,7 +494,7 @@ export class Stage {
     const dimOthers = hasExplicitFocus
       ? (step.dimOthers !== false)
       : (step.portraits.length > 1 && !!step.dialog.speaker);
-    const sorted = [...step.portraits].sort((a, b) => (a.layer || 0) - (b.layer || 0));
+    const sorted = step.portraits.map((p, i) => ({ p, i })).sort((a, b) => (a.p.layer || 0) - (b.p.layer || 0) || (a.i - b.i)).map((x) => x.p);
     for (const p of sorted) {
       let data = portraitDataSync(p.assetId);
       if (!data) {

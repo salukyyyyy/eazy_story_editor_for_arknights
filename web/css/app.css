@@ -2700,3 +2700,25 @@ a.btn-link:hover { background: #7d6026; }
   line-height: 1.4;
   color: #8b93a3;
 }
+
+/* 右栏立绘图层拖拽排序 + 素材全名换行 */
+.portrait-item { position: relative; }
+.portrait-item > .drag-handle { z-index: 3; cursor: grab; }
+.portrait-item.dragging { opacity: .45; }
+.portrait-item .pi-name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.4;
+}
+.portrait-insert-line {
+  position: fixed;
+  height: 2px;
+  background: #e8b34b;
+  border-radius: 2px;
+  z-index: 10000;
+  pointer-events: none;
+  box-shadow: 0 0 6px rgba(232, 179, 75, .9);
+}
