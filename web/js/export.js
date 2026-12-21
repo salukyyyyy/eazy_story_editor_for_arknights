@@ -1,6 +1,6 @@
 // Deterministic MP4 export: per-frame canvas rendering + WebCodecs H.264 + mp4-muxer,
 // with an OfflineAudioContext mixdown (BGM intro/loop + SE) muxed by ffmpeg on the backend.
-import { S } from "./state.js";
+import { S, cutinAnimatesAt } from "./state.js";
 import { Stage } from "./stage.js";
 import { postJSON } from "./api.js";
 
@@ -30,7 +30,7 @@ export function exportDimensions(settings) {
   return { width, height, fps: settings.fps || 30 };
 }
 
-function stepTiming(st, cfg) {
+function stepTiming(st, cfg, cutinAnimate = true) {
   const tr = st.transition && st.transition.type !== "cut" ? Math.max(0, st.transition.duration || 0.5) : 0;
   const text = (st.dialog && st.dialog.text) || "";
   const cps = cfg.typewriter_cps || 30;
@@ -42,7 +42,7 @@ function stepTiming(st, cfg) {
   if (st.interlude && st.interlude.enter && st.interlude.fadeMs > 0) {
     anim = Math.max(anim, st.interlude.fadeMs / 1000);
   }
-  if (st.cutin && st.cutin.enter && st.cutin.fadeMs > 0) {
+  if (st.cutin && cutinAnimate && st.cutin.enter && st.cutin.fadeMs > 0) {
     anim = Math.max(anim, st.cutin.fadeMs / 1000);
   }
   if (st.cameraZoomEnter && st.cameraZoomFade > 0) {
@@ -71,7 +71,7 @@ export function buildTimeline(project, settings, range) {
   let t = 0;
   const steps = [];
   for (let i = from; i <= to; i++) {
-    const tm = stepTiming(all[i], settings);
+    const tm = stepTiming(all[i], settings, cutinAnimatesAt(all, i));
     steps.push({ index: i, start: t, ...tm });
     t += tm.total;
   }

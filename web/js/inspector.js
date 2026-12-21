@@ -439,19 +439,28 @@ function appendCutinControls(step, body) {
   widthIn.style.width = "62px";
   widthIn.oninput = () => { c.width = Math.max(40, parseInt(widthIn.value, 10) || 200); c.enter = true; UI.stage(); };
   sizeRow.appendChild(widthIn);
-  sizeRow.appendChild(document.createTextNode("  缩放"));
-  const scaleIn = document.createElement("input");
-  scaleIn.type = "number"; scaleIn.min = "0.3"; scaleIn.max = "1.6"; scaleIn.step = "0.02";
-  scaleIn.value = String(c.imgScale != null ? c.imgScale : 1.0);
-  scaleIn.style.width = "62px";
-  scaleIn.title = "人物图片缩放，1 = 原 960px 取景";
-  scaleIn.oninput = () => {
-    c.imgScale = Math.min(1.6, Math.max(0.3, parseFloat(scaleIn.value) || 1.0));
+  body.appendChild(sizeRow);
+
+  // 与主舞台立绘一致的「缩放」滑块（沿用已有 imgScale 字段，旧工程无需迁移）。
+  const cutinScaleRow = document.createElement("div");
+  cutinScaleRow.className = "row";
+  cutinScaleRow.innerHTML = `<label>缩放</label>`;
+  const cutinScale = document.createElement("input");
+  cutinScale.type = "range"; cutinScale.min = "0.3"; cutinScale.max = "1.6"; cutinScale.step = "0.01";
+  cutinScale.value = String(c.imgScale != null ? c.imgScale : 1.0);
+  cutinScale.title = "特写条内立绘的缩放（同主舞台立绘的缩放）；1.00 = 100%";
+  const cutinScaleVal = document.createElement("span");
+  cutinScaleVal.style.cssText = "font-size:12px;color:#8b93a3;width:38px";
+  cutinScaleVal.textContent = `${Math.round((Number(c.imgScale) || 1) * 100)}%`;
+  cutinScale.oninput = () => {
+    c.imgScale = Math.min(1.6, Math.max(0.3, parseFloat(cutinScale.value) || 1.0));
+    cutinScaleVal.textContent = `${Math.round(c.imgScale * 100)}%`;
     c.enter = true;
     UI.stage();
   };
-  sizeRow.appendChild(scaleIn);
-  body.appendChild(sizeRow);
+  cutinScaleRow.appendChild(cutinScale);
+  cutinScaleRow.appendChild(cutinScaleVal);
+  body.appendChild(cutinScaleRow);
 
   const posRow = document.createElement("div");
   posRow.className = "row";
@@ -1448,8 +1457,9 @@ function portraitEditor(step, p, idx) {
     xRow.className = "row";
     xRow.innerHTML = `<label>自定义 X</label>`;
     const xInp = document.createElement("input");
-    xInp.type = "number";
-    xInp.min = "0"; xInp.max = "1920"; xInp.step = "1";
+    xInp.type = "text";
+    xInp.inputMode = "decimal";
+    xInp.setAttribute("aria-label", "自定义 X（0–1920）");
     xInp.value = String(Math.round(p.x != null ? p.x : 960));
     xInp.style.width = "80px";
     xInp.oninput = () => {
@@ -1463,6 +1473,35 @@ function portraitEditor(step, p, idx) {
     xRow.appendChild(xHint);
     wrap.appendChild(xRow);
 
+    const yRow = document.createElement("div");
+    yRow.className = "row";
+    yRow.innerHTML = `<label>自定义 Y</label>`;
+    const yInp = document.createElement("input");
+    yInp.type = "text";
+    yInp.inputMode = "decimal";
+    yInp.setAttribute("aria-label", "自定义 Y（舞台纵向中心坐标）");
+    yInp.style.width = "80px";
+    // Y 用 1920×1080 舞台纵向中心坐标（与自定义 X 的 1920 基准一致）。
+    // 实际写入仍使用旧工程的 offsetY（1280 设计基准），已有工程无需迁移。
+    const fY = 1920 / 1280;
+    const layoutY = item && item.layout && item.layout.pos ? item.layout.pos.y || 0 : 0;
+    const baseCenterY = 1080 - layoutY * fY;
+    const currentY = baseCenterY + ((p.offsetY || 0) + (p.baseOffsetY || 0)) * fY;
+    yInp.value = String(Math.round(currentY));
+    yInp.title = "舞台纵向中心坐标（1920×1080 基准；0 顶部，1080 底部）；可直接输入数字";
+    yInp.oninput = () => {
+      const v = Number(yInp.value);
+      if (!Number.isFinite(v) || yInp.value === "") return;
+      const clamped = Math.max(-1080, Math.min(2160, v));
+      p.offsetY = (clamped - baseCenterY) / fY - (p.baseOffsetY || 0);
+      UI.stage();
+    };
+    yRow.appendChild(yInp);
+    const yHint = document.createElement("span");
+    yHint.className = "hint";
+    yHint.textContent = "舞台纵向中心坐标（1920×1080 基准；0 顶部 / 1080 底部）；可直接输入数字，也可在舞台拖动";
+    yRow.appendChild(yHint);
+    wrap.appendChild(yRow);
   }
   const dimRow = document.createElement("div");
   dimRow.className = "row";

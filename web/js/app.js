@@ -1,5 +1,5 @@
 import { getJSON, postJSON } from "./api.js";
-import { S, UI, newProject, blankStep, uid, curStep, ownText, normalizeProject } from "./state.js";
+import { S, UI, newProject, blankStep, uid, curStep, ownText, normalizeProject, cutinAnimatesAt } from "./state.js";
 import { Stage } from "./stage.js";
 import { initLibrary, renderLibrary } from "./library.js";
 import { renderTimeline } from "./timeline.js";
@@ -652,7 +652,7 @@ function animMaxDuration(st) {
   for (const p of st.portraits || []) add(p.anim);
   for (const e of st.effects || []) add(e);
   if (st.interlude && st.interlude.enter) add({ duration: (st.interlude.fadeMs || 0) / 1000 });
-  if (st.cutin && st.cutin.enter) add({ duration: (st.cutin.fadeMs || 0) / 1000 });
+  if (st.cutin && st.cutin.enter && cutinAnimatesAt(S.project && S.project.steps, S.stepIndex)) add({ duration: (st.cutin.fadeMs || 0) / 1000 });
   if (st.cameraZoomEnter) add({ duration: (st.cameraZoomFade || 0) / 1000 });
   for (const ov of st.overlays || []) if (ov.enter) add({ duration: (ov.fadeMs || 0) / 1000 });
   // 地点/时间跳转报幕走完整 4.4s 时间轴，但它不参与 animUntil 阻塞。

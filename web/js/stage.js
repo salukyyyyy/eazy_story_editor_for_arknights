@@ -1,4 +1,4 @@
-import { S, curStep, ownText, prefixOf, speakerPortrait, portraitDataSync, ensurePortraitData, findItem } from "./state.js";
+import { S, curStep, ownText, prefixOf, speakerPortrait, portraitDataSync, ensurePortraitData, findItem, cutinAnimatesAt } from "./state.js";
 import { loadImage } from "./images.js";
 import { drawNativeTop, drawBottomGradient } from "./ui.js";
 import { styleAt, BASE_TEXT_STYLE } from "./richtext.js";
@@ -769,7 +769,15 @@ export class Stage {
     const offset = (side === "left" ? -1 : 1) * Math.abs(c.offsetX != null ? c.offsetX : 380) * k;
     const left = W / 2 + offset - width / 2;
     let p = 1;
-    if (c.enter && (c.fadeMs || 0) > 0 && elapsed !== null) {
+    const steps = (S.project && S.project.steps) || [];
+    let stepIdx = steps.indexOf(step);
+    if (stepIdx < 0) stepIdx = S.stepIndex;
+    if (S.previewAnim && S.previewAnim.key === "cutin") {
+      // 「重播展开」显式预览：即使本步是同侧连续段的后续步也允许重播。
+      const pa = S.previewAnim;
+      const dur = Math.max(0.05, Number(pa.anim && pa.anim.duration) || 0.05);
+      p = Math.min(1, Math.max(0, ((nowMs() - pa.start) / 1000) / dur));
+    } else if (cutinAnimatesAt(steps, stepIdx) && (c.fadeMs || 0) > 0 && elapsed !== null) {
       p = Math.min(1, Math.max(0, (elapsed * 1000) / Math.max(1, c.fadeMs)));
     }
     const ease = 1 - (1 - p) * (1 - p);

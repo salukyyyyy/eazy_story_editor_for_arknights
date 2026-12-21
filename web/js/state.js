@@ -202,6 +202,23 @@ export function portraitLabel(p) {
   return s;
 }
 
+// 单侧特写条：相邻步连续出现在同一侧时，只在该侧第一次出现时播放展开动画。
+export function cutinSide(c) {
+  if (!c) return null;
+  return c.side || (Number(c.offsetX) < 0 ? "left" : "right");
+}
+
+export function cutinAnimatesAt(steps, index) {
+  const list = steps || [];
+  const step = list[index];
+  const c = step && step.cutin;
+  if (!c || !c.enter || !c.assetId) return false;
+  const prev = index > 0 ? list[index - 1] : null;
+  const pc = prev && prev.cutin;
+  if (pc && pc.assetId && cutinSide(pc) === cutinSide(c)) return false;
+  return true;
+}
+
 export function nextFreeSlot(step) {
   const used = new Set(step.portraits.map((p) => p.slot));
   for (const s of ["left", "center", "right"]) if (!used.has(s)) return s;
