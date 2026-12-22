@@ -60,6 +60,6 @@ export async function exportPortraits(ids, dir, root) {
 }
 
 
-export async function setCustomStage(id, y, scale) {
-  return postJSON("/api/custom/meta", { id, stage: { y, scale } });
+export async function setCustomStage(id, y, scale, x) {
+  return postJSON("/api/custom/meta", { id, stage: { y, scale, x } });
 }

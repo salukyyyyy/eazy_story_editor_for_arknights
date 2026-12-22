@@ -395,7 +395,8 @@ export class Stage {
       ctx.translate(-W / 2, -H / 2);
     }
     drawCover(ctx, this.bgImg, W, H, (step.bg.scale || 1) * (step.bg.baseScale || 1),
-      ((step.bg.y || 0) + (step.bg.baseY || 0)) * sx);
+      ((step.bg.y || 0) + (step.bg.baseY || 0)) * sx,
+      ((step.bg.x || 0) + (step.bg.baseX || 0)) * sx);
     ctx.restore();
   }
 
@@ -440,7 +441,8 @@ export class Stage {
       ctx.translate(-W / 2, -H / 2);
     }
     drawCover(ctx, this.cgImg, W, H, (step.cg.scale || 1) * (step.cg.baseScale || 1),
-      ((step.cg.y || 0) + (step.cg.baseY || 0)) * sx);
+      ((step.cg.y || 0) + (step.cg.baseY || 0)) * sx,
+      ((step.cg.x || 0) + (step.cg.baseX || 0)) * sx);
     ctx.restore();
   }
 
@@ -1201,9 +1203,9 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-function drawCover(ctx, img, W, H, scale = 1, offsetY = 0) {
+function drawCover(ctx, img, W, H, scale = 1, offsetY = 0, offsetX = 0) {
   const s = Math.max(W / img.width, H / img.height) * (scale || 1);
   const dw = img.width * s;
   const dh = img.height * s;
-  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2 + (offsetY || 0), dw, dh);
+  ctx.drawImage(img, (W - dw) / 2 + (offsetX || 0), (H - dh) / 2 + (offsetY || 0), dw, dh);
 }

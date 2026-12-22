@@ -177,6 +177,8 @@ def update_meta(item_id: str, length: float | None = None, stage: dict | None = 
             if length and length > 0:
                 it["length"] = round(float(length), 3)
             if isinstance(stage, dict):
+                if stage.get("x") is not None:
+                    it["stage_x"] = round(float(stage["x"]), 1)
                 if stage.get("y") is not None:
                     it["stage_y"] = round(float(stage["y"]), 1)
                 if stage.get("scale") is not None:

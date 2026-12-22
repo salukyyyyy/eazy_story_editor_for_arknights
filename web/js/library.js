@@ -685,12 +685,12 @@ function applyCustomItem(item) {
   if (item.cat === "background") {
     step.bg = {
       id: item.id, display: item.display, logical: item.logical,
-      baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
+      baseX: Number(item.stage_x) || 0, baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
     };
   } else if (item.cat === "cg") {
     step.cg = {
       id: item.id, display: item.display, logical: item.logical,
-      baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
+      baseX: Number(item.stage_x) || 0, baseY: Number(item.stage_y) || 0, baseScale: Number(item.stage_scale) || 1,
     };
   } else if (item.cat === "portrait") {
     const k = 1920 / 1280;
