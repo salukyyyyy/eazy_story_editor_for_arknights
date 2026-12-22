@@ -1455,13 +1455,15 @@ function portraitEditor(step, p, idx) {
   if ((p.slot || "center") === "custom") {
     const xRow = document.createElement("div");
     xRow.className = "row";
+    xRow.style.flexWrap = "wrap";
     xRow.innerHTML = `<label>自定义 X</label>`;
     const xInp = document.createElement("input");
     xInp.type = "text";
     xInp.inputMode = "decimal";
     xInp.setAttribute("aria-label", "自定义 X（0–1920）");
     xInp.value = String(Math.round(p.x != null ? p.x : 960));
-    xInp.style.width = "80px";
+    xInp.style.width = "150px";
+    xInp.style.flex = "0 0 150px";
     xInp.oninput = () => {
       p.x = Math.max(0, Math.min(1920, Number(xInp.value) || 0));
       UI.stage();
@@ -1475,12 +1477,14 @@ function portraitEditor(step, p, idx) {
 
     const yRow = document.createElement("div");
     yRow.className = "row";
+    yRow.style.flexWrap = "wrap";
     yRow.innerHTML = `<label>自定义 Y</label>`;
     const yInp = document.createElement("input");
     yInp.type = "text";
     yInp.inputMode = "decimal";
     yInp.setAttribute("aria-label", "自定义 Y（舞台纵向中心坐标）");
-    yInp.style.width = "80px";
+    yInp.style.width = "150px";
+    yInp.style.flex = "0 0 150px";
     // Y 用 1920×1080 舞台纵向中心坐标（与自定义 X 的 1920 基准一致）。
     // 实际写入仍使用旧工程的 offsetY（1280 设计基准），已有工程无需迁移。
     const fY = 1920 / 1280;

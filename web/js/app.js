@@ -34,16 +34,20 @@ function resetHistory(project) {
 function captureHistoryAndSave() {
   if (!S.project || S.history.muted) return;
   const json = JSON.stringify(S.project);
-  if (json === S.history.lastJson) return;
+  const step = S.stepIndex;
+  const stateChanged = json !== S.history.lastJson;
+  const stepChanged = step !== S.history.lastStep;
+  if (!stateChanged && !stepChanged) return;
   if (S.history.lastJson) {
     S.history.undo.push({ json: S.history.lastJson, step: S.history.lastStep });
     if (S.history.undo.length > MAX_HISTORY) S.history.undo.shift();
     S.history.redo = [];
   }
   S.history.lastJson = json;
-  S.history.lastStep = S.stepIndex;
+  S.history.lastStep = step;
   updateUndoRedoButtons();
-  scheduleAutoSave();
+  // 只切换选中步骤时工程内容没变，无需触发自动保存；但选择本身已进入撤销历史。
+  if (stateChanged) scheduleAutoSave();
 }
 
 let textHistoryTimer = null;
@@ -621,6 +625,7 @@ function prevStepEdit() {
     S.stepIndex -= 1;
     S.playing = false;
     renderAll();
+    captureHistoryAndSave();
   } else {
     setStatus("已经是第一步");
   }
