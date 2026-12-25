@@ -1106,7 +1106,9 @@ function openExportModal() {
     let sizeHint = "文件较小（取决于画面复杂度）";
     if (mode === "cbr") sizeHint = `约 ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
     else if (mode === "vbr") sizeHint = `≤ ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
-    $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${Math.ceil(est.duration * fps)} 帧（${d[0]}×${d[1]} @ ${fps}fps · ${mode === "fast" ? "不重编码" : bitrateMbps + " Mbps"} · ${sizeHint}）`;
+    const frameCount = Math.ceil(est.duration * fps);
+    const longTip = frameCount > 60000 ? "；长视频建议分 2–4 段导出（每段 ≤150 步）" : "";
+    $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${frameCount} 帧（${d[0]}×${d[1]} @ ${fps}fps · ${mode === "fast" ? "不重编码" : bitrateMbps + " Mbps"} · ${sizeHint}${longTip}）`;
   }
   $("ex-res").onchange = updateEst;
   $("ex-fps").onchange = updateEst;
@@ -1145,9 +1147,9 @@ function openExportModal() {
       const out = await exportMp4(S.project, { resolution: res, fps, bitrateMbps, encodeMode, range }, (p) => {
         let pct = 0.02;
         if (p.stage === "audio") pct = 0.05 + 0.3 * (p.pct || 0);
-        else if (p.stage === "video") pct = 0.35 + 0.5 * (p.pct || 0);
-        else if (p.stage === "upload") pct = 0.86 + 0.06 * (p.pct || 0);
-        else if (p.stage === "mux") pct = 0.93;
+        else if (p.stage === "video") pct = 0.38 + 0.52 * (p.pct || 0);
+        else if (p.stage === "upload") pct = 0.36;
+        else if (p.stage === "mux") pct = 0.95;
         else if (p.stage === "done") pct = 1;
         if (bar) bar.style.width = Math.round(Math.min(1, Math.max(0, pct)) * 100) + "%";
         if (status) status.textContent = `${p.detail || p.stage || ""}${p.stage === "video" && p.total ? ` ${p.frame}/${p.total}` : ""}`;

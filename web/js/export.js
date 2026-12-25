@@ -374,7 +374,7 @@ function locateStep(timeline, t) {
   return ans;
 }
 
-export async function renderVideo(project, timeline, settings, onProgress) {
+export async function renderVideo(project, timeline, settings, onProgress, streamExportId = null) {
   if (typeof VideoEncoder === "undefined" || typeof Mp4Muxer === "undefined") {
     throw new Error("当前浏览器不支持 WebCodecs / mp4-muxer");
   }
@@ -388,8 +388,66 @@ export async function renderVideo(project, timeline, settings, onProgress) {
   const bitrate = Math.round(bitrateMbps * 1e6);
   const codec = await pickCodec(width, height, fps, bitrate);
 
-  const target = new Mp4Muxer.ArrayBufferTarget();
-  const muxer = new Mp4Muxer.Muxer({ target, video: { codec: "avc", width, height }, fastStart: "in-memory" });
+  // 长视频不再把所有编码结果留在内存里：有 export id 时把 MP4 分块
+  // 直接写到服务端 video.mp4（按 StreamTarget 给出的字节偏移落盘）。
+  let target;
+  const uploadQueue = [];
+  let uploadBytes = 0;
+  let uploading = false;
+  let uploadChain = Promise.resolve();
+  let uploadError = null;
+  const uploadChunk = async (bytes, position) => {
+    const r = await fetch(`/api/export/chunk/${streamExportId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream", "X-Offset": String(position) },
+      body: bytes,
+    });
+    if (!r.ok) throw new Error("视频分块上传失败：" + (await r.text()).slice(0, 160));
+  };
+  const startUpload = () => {
+    if (uploading) return;
+    uploading = true;
+    uploadChain = (async () => {
+      try {
+        while (uploadQueue.length) {
+          const item = uploadQueue.shift();
+          uploadBytes -= item.bytes.length;
+          await uploadChunk(item.bytes, item.position);
+        }
+      } catch (e) {
+        uploadError = e;
+      } finally {
+        uploading = false;
+      }
+    })();
+  };
+  const waitUploads = async () => {
+    while (uploading || uploadQueue.length) {
+      if (uploadError) throw uploadError;
+      await uploadChain;
+    }
+    if (uploadError) throw uploadError;
+  };
+  if (streamExportId) {
+    target = new Mp4Muxer.StreamTarget({
+      chunked: true,
+      chunkSize: 4 * 1024 * 1024,
+      onData: (data, position) => {
+        if (uploadError) return;
+        const bytes = data.slice();
+        uploadQueue.push({ bytes, position });
+        uploadBytes += bytes.length;
+        startUpload();
+      },
+    });
+  } else {
+    target = new Mp4Muxer.ArrayBufferTarget();
+  }
+  const muxer = new Mp4Muxer.Muxer({
+    target,
+    video: { codec: "avc", width, height },
+    fastStart: streamExportId ? false : "in-memory",
+  });
   let encError = null;
   const encoder = new VideoEncoder({
     output: (chunk, meta) => { try { muxer.addVideoChunk(chunk, meta); } catch (e) { encError = e; } },
@@ -460,9 +518,16 @@ export async function renderVideo(project, timeline, settings, onProgress) {
       while (encoder.encodeQueueSize > 8) {
         await yieldTask();
       }
+      if (uploadError) throw uploadError;
+      // 如果分块上传落后于编码，先等一下，避免待上传数据再次堆满内存。
+      if (uploadBytes > 64 * 1024 * 1024) await waitUploads();
     }
     await encoder.flush();
     muxer.finalize();
+    if (streamExportId) {
+      await waitUploads();
+      return { width, height, fps, totalFrames };
+    }
     const blob = new Blob([target.buffer], { type: "video/mp4" });
     return { blob, width, height, fps, totalFrames };
   } finally {
@@ -497,12 +562,12 @@ export async function exportMp4(project, settings, onProgress) {
   const timeline = buildTimeline(project, cfg, range);
   onProgress?.({ stage: "prepare", pct: 0.01, detail: "预计时长 " + timeline.duration.toFixed(1) + " 秒" });
 
-  const audio = await renderAudio(project, timeline, cfg, onProgress);
-  const video = await renderVideo(project, timeline, cfg, onProgress);
-
+  // 先建立导出会话：视频边编码边分块写入服务端，不再把整段 MP4 留在浏览器内存。
   const begin = await postJSON("/api/export/begin", { project, settings: cfg });
-  await putBinary(`/api/export/video/${begin.id}`, video.blob, (d) => onProgress?.({ stage: "upload", pct: 0.6, detail: d }));
-  await putBinary(`/api/export/audio/${begin.id}`, audio, (d) => onProgress?.({ stage: "upload", pct: 0.85, detail: d }));
+  let audio = await renderAudio(project, timeline, cfg, onProgress);
+  await putBinary(`/api/export/audio/${begin.id}`, audio, (d) => onProgress?.({ stage: "upload", pct: 0.35, detail: d }));
+  audio = null;
+  const video = await renderVideo(project, timeline, cfg, onProgress, begin.id);
   onProgress?.({ stage: "mux", pct: 0.95, detail: "ffmpeg 合并音视频…" });
   const res = await postJSON(`/api/export/finish/${begin.id}`, {});
   onProgress?.({ stage: "done", pct: 1, detail: "完成" });

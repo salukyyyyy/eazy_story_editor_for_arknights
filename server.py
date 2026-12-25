@@ -446,7 +446,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         try:
             path, q = self._query()
-            if not (path.startswith("/api/export/video/") or path.startswith("/api/export/audio/")):
+            if not (path.startswith("/api/export/video/") or path.startswith("/api/export/audio/")
+                    or path.startswith("/api/export/chunk/")):
                 return self._json({"error": "not found"}, 404)
             export_id = path.rsplit("/", 1)[-1]
             if not EXPORT_ID_RE.match(export_id):
@@ -454,6 +455,14 @@ class Handler(BaseHTTPRequestHandler):
             d = config.EXPORTS_DIR / export_id
             if not d.is_dir():
                 return self._json({"error": "export session not found"}, 404)
+            if path.startswith("/api/export/chunk/"):
+                try:
+                    offset = int(self.headers.get("X-Offset") or 0)
+                except ValueError:
+                    offset = 0
+                target = d / "video.mp4"
+                written = self._read_to_file_at(target, offset)
+                return self._json({"ok": True, "bytes": written, "offset": offset})
             filename = "video.mp4" if "/video/" in path else "audio.wav"
             target = d / filename
             written = self._read_to_file(target)
@@ -479,6 +488,25 @@ class Handler(BaseHTTPRequestHandler):
                 f.write(chunk)
                 remaining -= len(chunk)
         tmp.replace(target)
+        return length - remaining
+
+    def _read_to_file_at(self, target: Path, offset: int) -> int:
+        """把请求体写到目标文件的指定偏移；用于浏览器边编码边上传 MP4 分块。"""
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise ValueError("empty body")
+        if offset < 0:
+            raise ValueError("bad offset")
+        mode = "r+b" if target.exists() else "wb"
+        remaining = length
+        with open(target, mode) as f:
+            f.seek(offset)
+            while remaining > 0:
+                chunk = self.rfile.read(min(1 << 20, remaining))
+                if not chunk:
+                    break
+                f.write(chunk)
+                remaining -= len(chunk)
         return length - remaining
 
     def _static(self, path: str, q: dict | None = None):
