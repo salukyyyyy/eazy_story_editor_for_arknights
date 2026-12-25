@@ -345,7 +345,7 @@ def _unique_export_path(outdir: Path, base: str, ext: str, data: bytes) -> Path:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ArkStory/0.1.8"
+    server_version = "ArkStory/0.1.9"
 
     def log_message(self, fmt, *args):
         pass
