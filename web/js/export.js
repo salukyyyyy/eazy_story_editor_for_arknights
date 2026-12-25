@@ -78,6 +78,122 @@ export function buildTimeline(project, settings, range) {
   return { steps, duration: t, from, to };
 }
 
+/* ---------------- automatic long-export segmentation ---------------- */
+
+function loopSeKey(se) {
+  return `${se && se.id ? se.id : ""}|${se && se.clip ? se.clip : ""}`;
+}
+
+function stepAudioOf(project, tlStep) {
+  const st = project.steps[tlStep.index] || {};
+  return st.audio || {};
+}
+
+function bgmIdOf(project, tlStep) {
+  const bgm = stepAudioOf(project, tlStep).bgm;
+  return bgm && bgm.id ? String(bgm.id) : null;
+}
+
+function loopKeysOf(project, tlStep) {
+  const keys = new Set();
+  for (const se of stepAudioOf(project, tlStep).se || []) {
+    if (se && se.loop && se.id && se.clip) keys.add(loopSeKey(se));
+  }
+  return keys;
+}
+
+// 自动分段时，上一段的 BGM / 循环 SE / 一次性 SE 可能跨过切分点。
+// 这里把它们的“已播放时长”和剩余尾音带入下一段，保证拼接后的音频尽量连续。
+function buildAudioCarry(project, base, fromPos, toPos, settings) {
+  const steps = base.steps;
+  const segStart = steps[fromPos].start;
+  const prevStep = fromPos > 0 ? steps[fromPos - 1] : null;
+  const firstStep = steps[fromPos];
+  const nextStep = toPos + 1 < steps.length ? steps[toPos + 1] : null;
+  const carry = {
+    globalStart: segStart,
+    hasNext: !!nextStep,
+    nextBgmId: nextStep ? bgmIdOf(project, nextStep) : null,
+    nextLoops: nextStep ? loopKeysOf(project, nextStep) : null,
+    bgm: null,
+    loopOffsets: {},
+    oneShots: [],
+  };
+  const firstBgm = bgmIdOf(project, firstStep);
+  const prevBgm = prevStep ? bgmIdOf(project, prevStep) : null;
+  if (fromPos > 0 && firstBgm && prevBgm && firstBgm === prevBgm) {
+    let run = fromPos - 1;
+    while (run > 0 && bgmIdOf(project, steps[run - 1]) === firstBgm) run -= 1;
+    carry.bgm = { id: firstBgm, offset: Math.max(0, segStart - steps[run].start) };
+  }
+  if (fromPos > 0) {
+    const firstLoops = loopKeysOf(project, firstStep);
+    const prevLoops = loopKeysOf(project, prevStep);
+    for (const key of firstLoops) {
+      if (!prevLoops.has(key)) continue;
+      let run = fromPos - 1;
+      while (run > 0 && loopKeysOf(project, steps[run - 1]).has(key)) run -= 1;
+      carry.loopOffsets[key] = Math.max(0, segStart - steps[run].start);
+    }
+    // 20 秒内从上一段开始的非循环 SE/语音，若还没播完，把剩余部分接到本段开头
+    for (let j = fromPos - 1; j >= 0; j -= 1) {
+      const st = steps[j];
+      if (segStart - st.start > 20) break;
+      const audio = stepAudioOf(project, st);
+      for (const se of audio.se || []) {
+        if (se && !se.loop && se.id && se.clip) {
+          carry.oneShots.push({
+            se,
+            volume: audio.seVolume != null ? audio.seVolume : 1,
+            when: st.start + 0.01,
+          });
+        }
+      }
+    }
+  }
+  return carry;
+}
+
+// 超过单段上限时自动切成多段：优先在 BGM 变化处切，避免音乐中途断开；
+// 没有合适 BGM 切点时仍按上限切，但 BGM 会从正确的播放位置继续。
+export function planExportSegments(project, base, settings) {
+  const steps = base.steps;
+  const n = steps.length;
+  const fps = settings.fps || 30;
+  const maxSeconds = Math.max(10, Number(settings.segment_max_seconds) || 900);
+  const maxFrames = Math.max(300, Number(settings.segment_max_frames) || 45000);
+  if (!n) return { segments: [] };
+  if (base.duration <= maxSeconds && Math.ceil(base.duration * fps) <= maxFrames) {
+    return { segments: [{ fromPos: 0, toPos: n - 1 }] };
+  }
+  const bgmIds = steps.map((s) => bgmIdOf(project, s));
+  const boundaries = [];
+  for (let i = 1; i < n; i += 1) if (bgmIds[i] !== bgmIds[i - 1]) boundaries.push(i);
+  const segments = [];
+  let start = 0;
+  while (start < n) {
+    let end = start;
+    for (let j = start + 1; j < n; j += 1) {
+      const dur = (steps[j].start + steps[j].total) - steps[start].start;
+      if (dur > maxSeconds || Math.ceil(dur * fps) > maxFrames) break;
+      end = j;
+    }
+    if (end < n - 1) {
+      let chosen = null;
+      for (const b of boundaries) {
+        if (b <= start || b > end + 1) continue;
+        const dur = (steps[b - 1].start + steps[b - 1].total) - steps[start].start;
+        if (dur < maxSeconds * 0.45 || Math.ceil(dur * fps) < maxFrames * 0.45) continue;
+        chosen = b;
+      }
+      if (chosen != null) end = chosen - 1;
+    }
+    segments.push({ fromPos: start, toPos: end });
+    start = end + 1;
+  }
+  return { segments };
+}
+
 /* ---------------- audio ---------------- */
 
 const infoCache = new Map();
@@ -125,7 +241,7 @@ async function scheduleBgm(ctx, seg) {
     fadeGain.gain.setValueAtTime(1, startAt);
   }
   if (fadeOut > 0) {
-    const foStart = Math.min(stopAt, Math.max(startAt, seg.end));
+    const foStart = Math.min(stopAt, Math.max(startAt, seg._fadeOutStart != null ? seg._fadeOutStart : seg.end));
     fadeGain.gain.setValueAtTime(1, foStart);
     fadeGain.gain.linearRampToValueAtTime(0, stopAt);
   }
@@ -142,29 +258,42 @@ async function scheduleBgm(ctx, seg) {
   }
   // 这一段 BGM 只在 [seg.start, seg.end) 内播放：所有 buffer 源都必须在
   // seg.end 处 stop，否则最后一轮循环会越过切换点，和下一段 BGM 叠在一起。
+  // 自动分段时，从上一段延续过来的 BGM 用 _bgmOffset 从正确位置继续播放。
   let t = startAt;
+  const bgmOffset = Math.max(0, seg._bgmOffset || 0);
+  let loopOffset = 0;
   if (intro && loop) {
     const ib = await decodeClip(ctx, seg.id, intro.name);
-    if (t < total) {
-      const src = ctx.createBufferSource();
-      src.buffer = ib;
-      src.connect(master);
-      src.start(t);
-      try { src.stop(Math.max(t, stopAt)); } catch (e) { /* ignore */ }
-      t += ib.duration;
+    if (bgmOffset < ib.duration - 0.01) {
+      if (t < total) {
+        const src = ctx.createBufferSource();
+        src.buffer = ib;
+        src.connect(master);
+        src.start(t, bgmOffset);
+        try { src.stop(Math.max(t, stopAt)); } catch (e) { /* ignore */ }
+        t += ib.duration - bgmOffset;
+      }
+    } else {
+      loopOffset = bgmOffset - ib.duration;
     }
+  } else {
+    loopOffset = bgmOffset;
   }
   const lb = await decodeClip(ctx, seg.id, loop.name);
   if (!lb) return;
+  const loopDur = Math.max(0.001, lb.duration);
+  let firstLoop = true;
   let guard = 0;
   while (t < stopAt - 0.02 && guard < 500) {
     guard += 1;
     const src = ctx.createBufferSource();
     src.buffer = lb;
     src.connect(master);
-    src.start(t);
+    const off = firstLoop ? (loopOffset % loopDur) : 0;
+    src.start(t, off);
     try { src.stop(Math.max(t, stopAt)); } catch (e) { /* ignore */ }
-    t += lb.duration;
+    t += loopDur - off;
+    firstLoop = false;
   }
 }
 
@@ -189,20 +318,22 @@ async function scheduleLoopSe(ctx, seg, fadeSec) {
     if (fade > 0) gain.gain.linearRampToValueAtTime(0, Math.min(total, fadeStart + fade));
     else gain.gain.setValueAtTime(0, fadeStart);
   }
-  src.start(Math.max(0, seg.start));
+  const loopOffset = Math.max(0, seg._loopOffset || 0) % Math.max(0.001, buf.duration);
+  src.start(Math.max(0, seg.start), loopOffset);
   src.stop(Math.max(0.01, stopAt));
 }
 
-function scheduleOne(ctx, buf, when, volume) {
+function scheduleOne(ctx, buf, when, volume, offset = 0) {
   const total = ctx.length / ctx.sampleRate;
-  if (!buf || when >= total) return;
+  const off = Math.max(0, offset || 0);
+  if (!buf || when >= total || off >= buf.duration) return;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const g = ctx.createGain();
   g.gain.value = volume;
   src.connect(g);
   g.connect(ctx.destination);
-  src.start(Math.max(0, when));
+  src.start(Math.max(0, when), off);
 }
 
 function audioBufferToWav(buffer) {
@@ -239,7 +370,7 @@ function audioBufferToWav(buffer) {
   return new Blob([ab], { type: "audio/wav" });
 }
 
-export async function renderAudio(project, timeline, settings, onProgress) {
+export async function renderAudio(project, timeline, settings, onProgress, carry = null) {
   const sampleRate = 48000;
   const length = Math.max(1, Math.ceil(timeline.duration * sampleRate));
   const ctx = new OfflineAudioContext(2, length, sampleRate);
@@ -264,6 +395,9 @@ export async function renderAudio(project, timeline, settings, onProgress) {
         volume, lastVolume: volume, volumeEvents: [],
         start: s.start, end: timeline.duration,
       };
+      if (segs.length === 0 && s.start <= 1e-6 && carry && carry.bgm && carry.bgm.id === bgm.id) {
+        cur._bgmOffset = carry.bgm.offset || 0;
+      }
     } else if (volume !== cur.lastVolume) {
       cur.volumeEvents.push({ time: s.start, volume, fadeMs: crossfade });
       cur.lastVolume = volume;
@@ -273,11 +407,27 @@ export async function renderAudio(project, timeline, settings, onProgress) {
   // 整首 BGM 切换时的交叉淡变：旧曲在切换点后淡出、新曲在切换点淡入
   const switchFade = Math.max(0, Number(settings.bgm_switch_fade != null ? settings.bgm_switch_fade : 0));
   for (const seg of segs) {
-    const fadeIn = seg.start > 0 ? switchFade : 0;
-    const fadeOut = seg.end < timeline.duration ? switchFade : 0;
-    seg._fadeIn = Math.min(fadeIn, Math.max(0, (seg.end - seg.start) * 0.5));
-    seg._fadeOut = Math.min(fadeOut, Math.max(0, (seg.end - seg.start) * 0.5));
-    seg._stopAt = Math.min(timeline.duration, seg.end + seg._fadeOut);
+    const half = Math.max(0, (seg.end - seg.start) * 0.5);
+    let fadeIn = seg.start > 0 ? switchFade : 0;
+    if (seg.start <= 1e-6 && carry && carry.globalStart > 0) {
+      const continues = carry.bgm && carry.bgm.id === seg.id;
+      fadeIn = continues ? 0 : switchFade;
+    }
+    let fadeOut = seg.end < timeline.duration ? switchFade : 0;
+    const atSegmentEnd = seg.end >= timeline.duration - 1e-6;
+    if (atSegmentEnd && carry && carry.hasNext) {
+      const continues = carry.nextBgmId && carry.nextBgmId === seg.id;
+      fadeOut = continues ? 0 : switchFade;
+    }
+    seg._fadeIn = Math.min(fadeIn, half);
+    seg._fadeOut = Math.min(fadeOut, half);
+    if (atSegmentEnd && carry && carry.hasNext && seg._fadeOut > 0) {
+      // 分段边界：在最后 fadeOut 秒淡出，让下一段的新 BGM 从边界开始淡入
+      seg._fadeOutStart = Math.max(seg.start, timeline.duration - seg._fadeOut);
+      seg._stopAt = timeline.duration;
+    } else {
+      seg._stopAt = Math.min(timeline.duration, seg.end + seg._fadeOut);
+    }
   }
   let done = 0;
   for (const seg of segs) {
@@ -309,10 +459,19 @@ export async function renderAudio(project, timeline, settings, onProgress) {
       activeLoops.set(key, {
         id: se.id, clip: se.clip, start: s.start, end: timeline.duration,
         volume: audio.seVolume != null ? audio.seVolume : 1,
+        _loopOffset: (carry && carry.loopOffsets && carry.loopOffsets[key]) || 0,
       });
     }
   });
-  for (const seg of activeLoops.values()) loopSegs.push(seg);
+  const nextLoops = carry && carry.nextLoops;
+  for (const [key, seg] of activeLoops) {
+    if (nextLoops && !nextLoops.has(key) && seg.end >= timeline.duration - 1e-6) {
+      // 下一段不再有该循环 SE：在分段边界前淡出，避免硬切
+      const fade = Math.min(crossfade, Math.max(0, seg.end - seg.start));
+      seg.end = Math.max(seg.start, timeline.duration - fade);
+    }
+    loopSegs.push(seg);
+  }
   for (const seg of loopSegs) {
     try { await scheduleLoopSe(ctx, seg, crossfade); } catch (e) { /* ignore missing */ }
   }
@@ -333,6 +492,17 @@ export async function renderAudio(project, timeline, settings, onProgress) {
     } catch (e) { /* ignore missing */ }
     seDone += 1;
     onProgress?.({ stage: "audio", pct: 0.6 + 0.35 * (seDone / Math.max(1, oneShots.length)), detail: "混音 SE" });
+  }
+  // 上一段跨越切分点、尚未播完的一次性 SE/语音尾音
+  for (const item of (carry && carry.oneShots) || []) {
+    try {
+      const offset = carry.globalStart - item.when;
+      if (offset < 0) continue;
+      const buf = await decodeClip(ctx, item.se.id, item.se.clip);
+      if (buf && offset < buf.duration) {
+        scheduleOne(ctx, buf, 0, 0.9 * (item.volume != null ? item.volume : 1), offset);
+      }
+    } catch (e) { /* ignore missing */ }
   }
   onProgress?.({ stage: "audio", pct: 0.97, detail: "渲染音频" });
   const rendered = await ctx.startRendering();
@@ -554,22 +724,78 @@ async function putBinary(url, blob, onDetail) {
   return r.json();
 }
 
+function mapSegmentProgress(p) {
+  let v = 0.01;
+  if (p.stage === "audio") v = 0.05 + 0.30 * (p.pct || 0);
+  else if (p.stage === "upload") v = 0.36;
+  else if (p.stage === "video") v = 0.38 + 0.52 * (p.pct || 0);
+  else if (p.stage === "mux") v = 0.95;
+  else if (p.stage === "done") v = 0.98;
+  else if (p.stage === "prepare") v = 0.01;
+  return { ...p, pct: v };
+}
+
+async function exportSegment(project, cfg, base, seg, carry, emit) {
+  const range = { from: base.steps[seg.fromPos].index, to: base.steps[seg.toPos].index };
+  const timeline = buildTimeline(project, cfg, { from: range.from, to: range.to });
+  emit({ stage: "prepare", pct: 0.01, detail: "预计时长 " + timeline.duration.toFixed(1) + " 秒" });
+
+  // 视频边编码边分块写入服务端，不再把整段 MP4 留在浏览器内存。
+  const begin = await postJSON("/api/export/begin", { project, settings: cfg });
+  let audio = await renderAudio(project, timeline, cfg, (p) => emit(mapSegmentProgress(p)), carry);
+  await putBinary(`/api/export/audio/${begin.id}`, audio, (d) => emit({ stage: "upload", pct: 0.36, detail: d }));
+  audio = null;
+  const video = await renderVideo(project, timeline, cfg, (p) => emit(mapSegmentProgress(p)), begin.id);
+  emit({ stage: "mux", pct: 0.95, detail: "ffmpeg 合并音视频…" });
+  const res = await postJSON(`/api/export/finish/${begin.id}`, {});
+  emit({ stage: "done", pct: 0.98, detail: "完成" });
+  return { ...res, duration: timeline.duration, width: video.width, height: video.height, fps: video.fps, frames: video.totalFrames };
+}
+
 export async function exportMp4(project, settings, onProgress) {
   const cfg = { ...((S.state && S.state.settings) || {}), ...settings };
-  const range = settings && settings.range
+  const requestedRange = settings && settings.range
     ? { from: Math.max(0, (settings.range.from || 1) - 1), to: Math.max(0, (settings.range.to || project.steps.length) - 1) }
     : null;
-  const timeline = buildTimeline(project, cfg, range);
-  onProgress?.({ stage: "prepare", pct: 0.01, detail: "预计时长 " + timeline.duration.toFixed(1) + " 秒" });
+  const base = buildTimeline(project, cfg, requestedRange);
+  if (!base.steps.length) throw new Error("没有可导出的步骤");
+  const plan = planExportSegments(project, base, cfg);
+  const segments = plan.segments;
+  const multi = segments.length > 1;
+  const fps = cfg.fps || 30;
+  onProgress?.({
+    stage: "prepare",
+    pct: 0.01,
+    detail: `预计时长 ${base.duration.toFixed(1)} 秒` + (multi ? `，自动分为 ${segments.length} 段导出并合并` : ""),
+  });
 
-  // 先建立导出会话：视频边编码边分块写入服务端，不再把整段 MP4 留在浏览器内存。
-  const begin = await postJSON("/api/export/begin", { project, settings: cfg });
-  let audio = await renderAudio(project, timeline, cfg, onProgress);
-  await putBinary(`/api/export/audio/${begin.id}`, audio, (d) => onProgress?.({ stage: "upload", pct: 0.35, detail: d }));
-  audio = null;
-  const video = await renderVideo(project, timeline, cfg, onProgress, begin.id);
-  onProgress?.({ stage: "mux", pct: 0.95, detail: "ffmpeg 合并音视频…" });
-  const res = await postJSON(`/api/export/finish/${begin.id}`, {});
+  const results = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    const carry = multi ? buildAudioCarry(project, base, seg.fromPos, seg.toPos, cfg) : null;
+    const emit = multi
+      ? (p) => onProgress?.({
+          ...p,
+          pct: 0.02 + (0.86 * i) / segments.length + ((0.86 / segments.length) * (p.pct || 0)),
+          segment: i + 1,
+          segments: segments.length,
+        })
+      : (p) => onProgress?.(p);
+    results.push(await exportSegment(project, cfg, base, seg, carry, emit));
+  }
+
+  let final = results[0];
+  if (multi) {
+    onProgress?.({ stage: "merge", pct: 0.93, detail: `合并 ${segments.length} 个分段…` });
+    final = await postJSON("/api/export/merge", { ids: results.map((r) => r.id), cleanup: true });
+  }
   onProgress?.({ stage: "done", pct: 1, detail: "完成" });
-  return { ...res, duration: timeline.duration, width: video.width, height: video.height, fps: video.fps, frames: video.totalFrames };
+  return {
+    ...final,
+    duration: base.duration,
+    width: results[0].width,
+    height: results[0].height,
+    fps: results[0].fps,
+    frames: Math.ceil(base.duration * fps),
+  };
 }

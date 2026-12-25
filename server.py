@@ -1082,6 +1082,44 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "id": export_id, "url": f"/api/export/file/{export_id}",
                                "file": str(out), "size": out.stat().st_size, **info})
 
+        if path == "/api/export/merge":
+            body = self._read_json_body()
+            ids = [str(x) for x in (body.get("ids") or [])]
+            if len(ids) < 1 or len(ids) > 200:
+                return self._json({"error": "分段列表无效"}, 400)
+            parts = []
+            for sid in ids:
+                if not EXPORT_ID_RE.match(sid):
+                    return self._json({"error": "bad export id"}, 400)
+                seg_out = config.EXPORTS_DIR / sid / "output.mp4"
+                if not seg_out.is_file() or seg_out.stat().st_size <= 0:
+                    return self._json({"error": f"分段 {sid} 缺少成品"}, 400)
+                parts.append(seg_out)
+            final_id = uuid.uuid4().hex[:12]
+            d = config.EXPORTS_DIR / final_id
+            d.mkdir(parents=True, exist_ok=True)
+            first_dir = config.EXPORTS_DIR / ids[0]
+            for name in ("project.json", "settings.json"):
+                src = first_dir / name
+                if src.is_file():
+                    try:
+                        shutil.copyfile(src, d / name)
+                    except OSError:
+                        pass
+            out = d / "output.mp4"
+            ok, err = exporter.concat_segments(parts, out)
+            if not ok:
+                return self._json({"error": "分段合并失败：" + err}, 500)
+            info = exporter.probe_video(out)
+            if body.get("cleanup"):
+                for sid in ids:
+                    try:
+                        shutil.rmtree(config.EXPORTS_DIR / sid)
+                    except OSError:
+                        pass
+            return self._json({"ok": True, "id": final_id, "url": f"/api/export/file/{final_id}",
+                               "file": str(out), "size": out.stat().st_size, **info})
+
         if path == "/api/rebuild-names":
             nm = names.load_names(force=True)
             with STATE_LOCK:

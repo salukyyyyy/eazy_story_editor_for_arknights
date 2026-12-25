@@ -1107,7 +1107,7 @@ function openExportModal() {
     if (mode === "cbr") sizeHint = `约 ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
     else if (mode === "vbr") sizeHint = `≤ ${(bitrateMbps * est.duration / 8).toFixed(0)} MB`;
     const frameCount = Math.ceil(est.duration * fps);
-    const longTip = frameCount > 60000 ? "；长视频建议分 2–4 段导出（每段 ≤150 步）" : "";
+    const longTip = frameCount > 60000 ? "；超长视频会自动分段导出并合并（无需手动操作）" : "";
     $("ex-est").textContent = `导出第 ${range.from}–${range.to} 步 · 预计时长 ${est.duration.toFixed(1)} 秒，共 ${frameCount} 帧（${d[0]}×${d[1]} @ ${fps}fps · ${mode === "fast" ? "不重编码" : bitrateMbps + " Mbps"} · ${sizeHint}${longTip}）`;
   }
   $("ex-res").onchange = updateEst;
@@ -1145,14 +1145,13 @@ function openExportModal() {
     try {
       if (status) status.textContent = `准备导出第 ${range.from}–${range.to} 步…`;
       const out = await exportMp4(S.project, { resolution: res, fps, bitrateMbps, encodeMode, range }, (p) => {
-        let pct = 0.02;
-        if (p.stage === "audio") pct = 0.05 + 0.3 * (p.pct || 0);
-        else if (p.stage === "video") pct = 0.38 + 0.52 * (p.pct || 0);
-        else if (p.stage === "upload") pct = 0.36;
-        else if (p.stage === "mux") pct = 0.95;
-        else if (p.stage === "done") pct = 1;
+        // exportMp4 已把自动分段进度换算为 0–1 的总体进度
+        const pct = p.pct != null ? p.pct : 0;
+        let detail = p.detail || p.stage || "";
+        if (p.segment && p.segments > 1) detail = `第 ${p.segment}/${p.segments} 段 · ${detail}`;
+        if (p.stage === "video" && p.total) detail += ` ${p.frame}/${p.total}`;
         if (bar) bar.style.width = Math.round(Math.min(1, Math.max(0, pct)) * 100) + "%";
-        if (status) status.textContent = `${p.detail || p.stage || ""}${p.stage === "video" && p.total ? ` ${p.frame}/${p.total}` : ""}`;
+        if (status) status.textContent = detail;
       });
       if (status) status.textContent = "导出完成";
       if (bar) bar.style.width = "100%";

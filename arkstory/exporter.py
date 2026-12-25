@@ -44,6 +44,37 @@ def mux(video: Path, audio: Path, out: Path) -> tuple[bool, str]:
         return False, f"{type(e).__name__}: {e}"
 
 
+def concat_segments(parts: list[Path], out: Path) -> tuple[bool, str]:
+    """把多个已导出的 MP4 分段无损拼接成一个成品（视频/音频均 -c copy）。"""
+    if not parts:
+        return False, "没有分段文件"
+    if len(parts) == 1:
+        try:
+            out.write_bytes(parts[0].read_bytes())
+            return True, ""
+        except Exception as e:
+            return False, f"{type(e).__name__}: {e}"
+    list_path = out.parent / "concat_list.txt"
+    lines = []
+    for part in parts:
+        p = str(part.resolve()).replace("\\", "/").replace("'", "'\\''")
+        lines.append(f"file '{p}'")
+    list_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    cmd = [
+        ffmpeg_bin(),
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "concat", "-safe", "0", "-i", str(list_path),
+        "-c", "copy", "-movflags", "+faststart",
+        str(out),
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        ok = proc.returncode == 0 and out.exists() and out.stat().st_size > 0
+        return ok, (proc.stderr or "")[-4000:]
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"
+
+
 def probe_video(path: Path) -> dict:
     """Return width/height/duration via ffprobe when available."""
     ffprobe = ffmpeg_bin().replace("ffmpeg.exe", "ffprobe.exe")
